@@ -9,8 +9,8 @@
 - [ ] Add container build
 
 ## Discovery
-- [ ] Inventory V2 routes and API contracts
-- [ ] Map database schema, indexes, constraints, functions, and triggers
+- [x] Extract initial Flask route inventory (104 route decorators)\n- [ ] Complete request/response and frontend API contract mapping
+- [x] Extract preliminary table/function/index inventory from primary SQL files\n- [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping
 - [ ] Map RLS policies, grants, and authorization behavior
 - [ ] Inventory Auth, Realtime, Storage, notifications, and scheduled jobs
 - [ ] Document feature business logic and edge cases
