@@ -11,7 +11,7 @@
 ## Discovery
 - [x] Extract initial Flask route inventory (104 route decorators)\n- [ ] Complete request/response and frontend API contract mapping
 - [x] Extract preliminary table/function/index inventory from primary SQL files\n- [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping
-- [ ] Map RLS policies, grants, and authorization behavior
+- [x] Identify feature-specific RLS policies and privileged SECURITY DEFINER RPC areas (partial review)\n- [ ] Complete function-body, grant, owner, and authorization review
 - [ ] Inventory Auth, Realtime, Storage, notifications, and scheduled jobs
 - [x] Review initial dashboard finance and trip accounting helpers\n- [x] Record finance precision and migration risks\n- [ ] Document remaining feature business logic and edge cases
 - [ ] Capture V2 performance baseline from runtime traces (static instrumentation reviewed)
