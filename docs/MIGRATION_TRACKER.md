@@ -13,8 +13,8 @@
 - [x] Extract preliminary table/function/index inventory from primary SQL files\n- [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping
 - [ ] Map RLS policies, grants, and authorization behavior
 - [ ] Inventory Auth, Realtime, Storage, notifications, and scheduled jobs
-- [ ] Document feature business logic and edge cases
-- [ ] Capture V2 performance baseline
+- [x] Review initial dashboard finance and trip accounting helpers\n- [x] Record finance precision and migration risks\n- [ ] Document remaining feature business logic and edge cases
+- [ ] Capture V2 performance baseline from runtime traces (static instrumentation reviewed)
 
 ## Backend foundation
 - [ ] Configuration and secret validation
