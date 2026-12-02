@@ -7,7 +7,7 @@
 - [x] Establish additive-only migration conventions and V2 compatibility safeguards
 - [x] Add environment validation, an optional lazy SQLx pool, and health/readiness routes
 - [x] Add offline configuration and readiness unit tests
-- [ ] Run Rust formatting, Clippy, and unit tests in CI
+- [x] Run Rust formatting, Clippy, and unit tests in CI
 - [ ] Verify connectivity and RLS isolation against an isolated staging Supabase project
 
 ## Repository foundation
