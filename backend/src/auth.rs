@@ -20,7 +20,7 @@ const JWKS_CACHE_TTL: Duration = Duration::from_secs(600);
 const JWKS_FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug)]
-pub(crate) struct AuthenticatedUser {
+pub struct AuthenticatedUser {
     pub(crate) user_id: Uuid,
     pub(crate) claims: Value,
 }
@@ -69,7 +69,12 @@ impl Authenticator {
         }
 
         let jwks_url = self.jwks_url.as_ref().ok_or(AuthError)?;
-        let response = self.client.get(jwks_url.as_ref()).send().await.map_err(|_| AuthError)?;
+        let response = self
+            .client
+            .get(jwks_url.as_ref())
+            .send()
+            .await
+            .map_err(|_| AuthError)?;
         if !response.status().is_success() {
             return Err(AuthError);
         }
