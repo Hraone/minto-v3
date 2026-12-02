@@ -3,7 +3,7 @@ mod database;
 
 use std::time::Duration;
 
-use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
+use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use serde::Serialize;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
@@ -43,7 +43,11 @@ async fn readiness(State(state): State<AppState>) -> (StatusCode, Json<Readiness
     } else if configured {
         ("not_ready", "unavailable", StatusCode::SERVICE_UNAVAILABLE)
     } else {
-        ("not_ready", "not_configured", StatusCode::SERVICE_UNAVAILABLE)
+        (
+            "not_ready",
+            "not_configured",
+            StatusCode::SERVICE_UNAVAILABLE,
+        )
     };
 
     (
@@ -58,8 +62,7 @@ async fn readiness(State(state): State<AppState>) -> (StatusCode, Json<Readiness
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
     let config = config::AppConfig::from_env()?;

@@ -89,9 +89,7 @@ fn parse_bounded_setting(
         return Ok(default);
     };
 
-    let parsed = value
-        .parse::<u32>()
-        .map_err(|_| ConfigError(name))?;
+    let parsed = value.parse::<u32>().map_err(|_| ConfigError(name))?;
     if !(minimum..=maximum).contains(&parsed) {
         return Err(ConfigError(name));
     }
@@ -177,7 +175,8 @@ mod tests {
             "DATABASE_URL",
             "postgresql://minto_runtime:masked@db.example.test:5432/postgres",
         )])
-        .err().expect("TLS must be explicit");
+        .err()
+        .expect("TLS must be explicit");
 
         assert_eq!(
             error.to_string(),
@@ -192,7 +191,8 @@ mod tests {
             "DATABASE_URL",
             "https://minto_runtime:masked@example.test/postgres",
         )])
-        .err().expect("only postgres URLs are supported");
+        .err()
+        .expect("only postgres URLs are supported");
 
         assert!(!error.to_string().contains("masked"));
     }
