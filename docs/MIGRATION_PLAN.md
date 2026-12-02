@@ -19,9 +19,9 @@ Keep Minto V2 running and unchanged while V3 is developed and validated against 
 - Specify the verified Supabase JWT claims, transaction-local PostgreSQL context, allowlisted authenticated role, and RLS requirements for future SQLx requests.
 - Establish additive-only, versioned migration conventions and V2 compatibility safeguards.
 - Add offline configuration/readiness tests and document the staging verification still required.
-- Keep feature queries, schema migrations, and all production database activity out of this phase.
+- Keep schema migrations and feature data operations out of the foundation. Any production connectivity/RLS verification must use only the two designated test accounts, allowlisted test actions, no schema changes, and exact-ID cleanup.
 
-Phase 1 exit criteria: the code and offline tests pass; V2 remains untouched; /health works without a database; /ready only reports ready after SELECT 1; staging confirms connectivity and RLS context before any feature queries are introduced. Staging and RLS verification are not complete in this execution because no staging connection is available.
+Phase 1 code exit criteria are met: offline tests pass, V2 is untouched, /health works without a database, and /ready reports ready only after SELECT 1. Database/RLS verification remains open. The user has chosen two dedicated accounts in the production Supabase project for that verification; no connection has been made and no schema changes are authorized.
 
 ## Phase 2 — Compatibility baseline
 

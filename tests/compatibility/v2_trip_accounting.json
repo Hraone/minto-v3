@@ -1,0 +1,386 @@
+{
+  "format_version": 1,
+  "provenance": "source-derived-not-runtime-captured",
+  "source_files": [
+    "minto/trip_accounting.py",
+    "minto/tests/test_trip_accounting.py",
+    "minto/app.py"
+  ],
+  "notes": [
+    "Amounts in expected rupee fields are output formatting; calculations use paise integers.",
+    "These fixtures capture V2 source/test expectations and do not assert V3 parity yet."
+  ],
+  "cases": [
+    {
+      "id": "pending_friend_share_counts_as_outstanding",
+      "source_test": "test_pending_friend_share_is_outstanding_before_acceptance",
+      "input": {
+        "members": [
+          {
+            "id": 1,
+            "role": "owner",
+            "display_name": "Owner"
+          },
+          {
+            "id": 2,
+            "role": "member",
+            "display_name": "Rohan"
+          },
+          {
+            "id": 3,
+            "role": "member",
+            "guest_name": "Priya",
+            "display_name": "Priya"
+          }
+        ],
+        "expenses": [
+          {
+            "id": 10,
+            "amount": 4000,
+            "payer_member_id": 1
+          }
+        ],
+        "shares": [
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 1,
+            "amount": 2000,
+            "status": "accepted"
+          },
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 2,
+            "amount": 2000,
+            "status": "pending"
+          }
+        ],
+        "settlements": [],
+        "payable_member_ids": [
+          2
+        ]
+      },
+      "expected": {
+        "paid_paise": {
+          "1": 400000,
+          "2": 0,
+          "3": 0
+        },
+        "owed_paise": {
+          "1": 200000,
+          "2": 200000,
+          "3": 0
+        },
+        "net_paise": {
+          "1": 200000,
+          "2": -200000,
+          "3": 0
+        },
+        "trip_payables_rupees": 2000
+      }
+    },
+    {
+      "id": "rejected_share_is_excluded",
+      "source_test": "test_rejected_share_is_excluded_and_stays_unresolved_for_payer",
+      "input": {
+        "members": [
+          {
+            "id": 1,
+            "role": "owner",
+            "display_name": "Owner"
+          },
+          {
+            "id": 2,
+            "role": "member",
+            "display_name": "Rohan"
+          },
+          {
+            "id": 3,
+            "role": "member",
+            "guest_name": "Priya",
+            "display_name": "Priya"
+          }
+        ],
+        "expenses": [
+          {
+            "id": 10,
+            "amount": 4000,
+            "payer_member_id": 1
+          }
+        ],
+        "shares": [
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 1,
+            "amount": 2000,
+            "status": "accepted"
+          },
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 2,
+            "amount": 2000,
+            "status": "rejected"
+          }
+        ],
+        "settlements": [],
+        "payable_member_ids": [
+          2
+        ]
+      },
+      "expected": {
+        "paid_paise": {
+          "1": 400000,
+          "2": 0,
+          "3": 0
+        },
+        "owed_paise": {
+          "1": 200000,
+          "2": 0,
+          "3": 0
+        },
+        "net_paise": {
+          "1": 200000,
+          "2": 0,
+          "3": 0
+        },
+        "trip_payables_rupees": 0
+      }
+    },
+    {
+      "id": "pending_settlement_does_not_reduce_balance",
+      "source_test": "test_pending_settlement_does_not_reduce_outstanding",
+      "input": {
+        "members": [
+          {
+            "id": 1,
+            "role": "owner",
+            "display_name": "Owner"
+          },
+          {
+            "id": 2,
+            "role": "member",
+            "display_name": "Rohan"
+          },
+          {
+            "id": 3,
+            "role": "member",
+            "guest_name": "Priya",
+            "display_name": "Priya"
+          }
+        ],
+        "expenses": [
+          {
+            "id": 10,
+            "amount": 4000,
+            "payer_member_id": 1
+          }
+        ],
+        "shares": [
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 1,
+            "amount": 2000,
+            "status": "accepted"
+          },
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 2,
+            "amount": 2000,
+            "status": "accepted"
+          }
+        ],
+        "settlements": [
+          {
+            "from_member_id": 2,
+            "to_member_id": 1,
+            "amount": 1000,
+            "status": "pending"
+          }
+        ],
+        "payable_member_ids": [
+          2
+        ]
+      },
+      "expected": {
+        "net_paise": {
+          "1": 200000,
+          "2": -200000,
+          "3": 0
+        },
+        "trip_payables_rupees": 2000
+      }
+    },
+    {
+      "id": "paid_settlement_clears_exact_balance",
+      "source_test": "test_paid_settlement_clears_exact_balance",
+      "input": {
+        "members": [
+          {
+            "id": 1,
+            "role": "owner",
+            "display_name": "Owner"
+          },
+          {
+            "id": 2,
+            "role": "member",
+            "display_name": "Rohan"
+          },
+          {
+            "id": 3,
+            "role": "member",
+            "guest_name": "Priya",
+            "display_name": "Priya"
+          }
+        ],
+        "expenses": [
+          {
+            "id": 10,
+            "amount": 4000,
+            "payer_member_id": 1
+          }
+        ],
+        "shares": [
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 1,
+            "amount": 2000,
+            "status": "accepted"
+          },
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 2,
+            "amount": 2000,
+            "status": "accepted"
+          }
+        ],
+        "settlements": [
+          {
+            "from_member_id": 2,
+            "to_member_id": 1,
+            "amount": 2000,
+            "status": "paid"
+          }
+        ],
+        "payable_member_ids": [
+          2
+        ]
+      },
+      "expected": {
+        "net_paise": {
+          "1": 0,
+          "2": 0,
+          "3": 0
+        },
+        "trip_payables_rupees": 0
+      }
+    },
+    {
+      "id": "legacy_split_not_double_counted_when_new_share_exists",
+      "source_test": "source-derived from calculate_trip_balances legacy fallback behavior",
+      "input": {
+        "members": [
+          {
+            "id": 1,
+            "role": "owner",
+            "display_name": "Owner"
+          },
+          {
+            "id": 2,
+            "role": "member",
+            "display_name": "Rohan"
+          }
+        ],
+        "expenses": [
+          {
+            "id": 10,
+            "amount": 2000,
+            "payer_member_id": 1
+          }
+        ],
+        "shares": [
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 1,
+            "amount": 1000,
+            "status": "accepted"
+          }
+        ],
+        "legacy_splits": [
+          {
+            "trip_expense_id": 10,
+            "trip_member_id": 2,
+            "participant_name": "Rohan",
+            "share_amount": 1000
+          }
+        ],
+        "settlements": [],
+        "payable_member_ids": [
+          2
+        ]
+      },
+      "expected": {
+        "paid_paise": {
+          "1": 200000,
+          "2": 0
+        },
+        "owed_paise": {
+          "1": 100000,
+          "2": 0
+        },
+        "net_paise": {
+          "1": 100000,
+          "2": 0
+        },
+        "trip_payables_rupees": 0
+      }
+    },
+    {
+      "id": "three_member_settlements_are_simplified",
+      "source_test": "test_multiple_members_simplify_to_fewest_payments",
+      "helper": "suggested_settlements",
+      "input": {
+        "net_paise": {
+          "1": 10000,
+          "2": -6000,
+          "3": -4000
+        }
+      },
+      "expected": {
+        "payments": [
+          {
+            "from_member_id": "2",
+            "to_member_id": "1",
+            "amount_rupees": 60
+          },
+          {
+            "from_member_id": "3",
+            "to_member_id": "1",
+            "amount_rupees": 40
+          }
+        ],
+        "payment_count": 2,
+        "total_rupees": 100
+      }
+    },
+    {
+      "id": "split_remainder_goes_in_input_order",
+      "source_test": "source-derived from split_equally_paise in app.py",
+      "helper": "split_equally_paise",
+      "input": {
+        "total_paise": 100,
+        "names": [
+          "Owner",
+          "Rohan",
+          "Priya"
+        ]
+      },
+      "expected": {
+        "shares_paise": {
+          "Owner": 34,
+          "Rohan": 33,
+          "Priya": 33
+        },
+        "sum_paise": 100
+      }
+    }
+  ]
+}
