@@ -6,7 +6,7 @@ use crate::auth::AuthenticatedUser;
 ///
 /// All statements that access user data must use this transaction. The application
 /// role is a fixed SQL identifier; it is never taken from the token or request.
-pub(crate) async fn begin_user_transaction(
+pub async fn begin_user_transaction(
     pool: &PgPool,
     user: &AuthenticatedUser,
 ) -> Result<Transaction<'static, Postgres>, sqlx::Error> {
