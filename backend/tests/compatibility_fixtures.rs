@@ -26,8 +26,14 @@ fn validate_fixture_bundle(contents: &str, label: &str) {
             case.get("source_test").is_some() || case.get("source_route").is_some(),
             "each fixture must point to a V2 source or test: {id}"
         );
-        assert!(case.get("input").is_some() || case.get("request").is_some(), "missing input: {id}");
-        assert!(case.get("expected").is_some(), "missing expected result: {id}");
+        assert!(
+            case.get("input").is_some() || case.get("request").is_some(),
+            "missing input: {id}"
+        );
+        assert!(
+            case.get("expected").is_some(),
+            "missing expected result: {id}"
+        );
     }
 }
 
