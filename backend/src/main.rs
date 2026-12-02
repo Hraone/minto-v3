@@ -1,4 +1,4 @@
-mod auth;
+pub mod auth;
 mod config;
 mod database;
 pub mod user_transaction;
