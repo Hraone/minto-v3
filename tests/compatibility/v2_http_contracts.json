@@ -1,0 +1,23 @@
+{
+  "format_version": 1,
+  "provenance": "source-derived-not-runtime-captured",
+  "source_file": "minto/app.py",
+  "cases": [
+    {
+      "id": "short_username_returns_json_400",
+      "source_route": "GET /profile/username/availability",
+      "authenticated": true,
+      "request": {
+        "method": "GET",
+        "path": "/profile/username/availability?username=ab"
+      },
+      "expected": {
+        "status": 400,
+        "json": {
+          "ok": false,
+          "error": "invalid_username"
+        }
+      }
+    }
+  ]
+}

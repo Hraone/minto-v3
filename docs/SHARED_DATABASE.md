@@ -42,9 +42,11 @@ Admin jobs need a separate, explicit authorization path with tightly scoped acce
 
 ## Phase 1 scope and remaining verification
 
-Phase 1 adds configuration validation, a lazy SQLx pool, liveness/readiness probes, and the rules in this document. It does not add JWT verification, a user-query helper, a migration, a staging connection, or any production database activity. JWT verification and enforced user transaction middleware belong to the next backend-auth phase.
+Phase 1 adds configuration validation, a lazy SQLx pool, liveness/readiness probes, and the rules in this document. It does not add JWT verification, a user-query helper, or a migration. JWT verification and enforced user transaction middleware belong to the next backend-auth phase.
 
-Before database-backed verification, provide a staging-only DATABASE_URL through the secret manager and a staging schema that matches the reviewed V2 SQL. Before RLS integration tests, provision two non-production Supabase Auth users and provide their short-lived staging JWTs through the test environment. Do not send these values in chat. Verify connectivity, role switching, RLS isolation, and connection reuse there; no production credentials are needed.
+The user has chosen two dedicated test accounts in the production Supabase project for connectivity and RLS checks because no staging project exists. Those checks are still pending. Keep them narrowly scoped to those accounts, avoid schema changes and external notifications, record the IDs created by each run, and clean up only those exact test-created rows and relations. The readiness probe executes only SELECT 1 and does not exercise RLS. Do not run financial or cross-user mutation scenarios until their cleanup and side-effect behavior are understood.
+
+Provide DATABASE_URL and short-lived test-user JWTs through a secure runtime secret store when database-backed checks are ready. Do not send them in chat or commit them.
 
 ## References
 

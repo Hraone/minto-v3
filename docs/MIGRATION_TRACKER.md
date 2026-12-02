@@ -1,5 +1,12 @@
 # Minto 3.0 — Migration Tracker
 
+## Phase status summary
+
+- Phase 0 — Discovery and audit: In progress; initial route and database inventories are partial.
+- Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
+- Phase 2 — Compatibility baseline: In progress; source-derived fixtures and money rules are being recorded; runtime measurements and Rust parity tests remain pending.
+- Phases 3–8 — Authenticated backend, feature migration, hardening, and rollout: Not started.
+
 ## Phase 1 — Shared database coexistence foundation
 
 - [x] Document the shared Supabase connection and secret-injection strategy
@@ -8,7 +15,16 @@
 - [x] Add environment validation, an optional lazy SQLx pool, and health/readiness routes
 - [x] Add offline configuration and readiness unit tests
 - [x] Run Rust formatting, Clippy, and unit tests in CI
-- [ ] Verify connectivity and RLS isolation against an isolated staging Supabase project
+- [ ] Verify connectivity and RLS isolation using only the two designated production test accounts, with exact-ID cleanup and no schema changes
+
+## Phase 2 — Compatibility baseline (in progress)
+
+- [x] Add a source-derived HTTP request/response fixture for invalid username availability input
+- [x] Add source-derived trip accounting fixtures based on the existing V2 regression tests
+- [x] Document observed V2 money validation, rounding, atomic write, and trip split semantics
+- [x] Add CI checks that the compatibility fixture bundles remain well-formed
+- [ ] Capture authenticated request/response results, query counts, and timings for representative journeys
+- [ ] Add executable Rust parity tests as the corresponding V3 calculation modules are implemented
 
 ## Repository foundation
 
