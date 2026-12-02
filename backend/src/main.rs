@@ -1,9 +1,18 @@
+mod auth;
 mod config;
 mod database;
+pub mod user_transaction;
 
 use std::time::Duration;
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
+use axum::{
+    Extension, Json, Router,
+    extract::State,
+    http::StatusCode,
+    middleware,
+    routing::get,
+};
 use serde::Serialize;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
@@ -60,6 +69,10 @@ async fn readiness(State(state): State<AppState>) -> (StatusCode, Json<Readiness
     )
 }
 
+async fn current_user(Extension(user): Extension<AuthenticatedUser>) -> Json<serde_json::Value> {
+    Json(authentication_response(&user))
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
@@ -68,6 +81,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = config::AppConfig::from_env()?;
     let host = config.host;
     let port = config.port;
+    let authenticator = config.auth.map(|auth| {
+        Authenticator::new(auth.issuer, auth.jwks_url, auth.legacy_hs256_secret)
+    });
     let (database, readiness_timeout) = match config.database {
         Some(database_config) => {
             let timeout = database_config.acquire_timeout;
@@ -76,11 +92,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => (None, Duration::from_secs(3)),
     };
 
+    let authenticated_routes = Router::new()
+        .route("/api/v1/me", get(current_user))
+        .route_layer(middleware::from_fn_with_state(
+            authenticator.clone(),
+            require_authenticated,
+        ));
+
     let app = Router::new()
         .route("/health", get(health))
         .route("/api/v1/health", get(health))
         .route("/ready", get(readiness))
         .route("/api/v1/ready", get(readiness))
+        .merge(authenticated_routes)
         .with_state(AppState {
             database,
             readiness_timeout,
