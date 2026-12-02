@@ -1,12 +1,30 @@
-use axum::{routing::get, Json, Router};
+mod config;
+mod database;
+
+use std::time::Duration;
+
+use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
 use serde::Serialize;
-use std::env;
+use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
+
+#[derive(Clone)]
+struct AppState {
+    database: Option<PgPool>,
+    readiness_timeout: Duration,
+}
 
 #[derive(Serialize)]
 struct HealthResponse {
     status: &'static str,
     service: &'static str,
+}
+
+#[derive(Serialize)]
+struct ReadinessResponse {
+    status: &'static str,
+    service: &'static str,
+    database: &'static str,
 }
 
 async fn health() -> Json<HealthResponse> {
@@ -16,29 +34,59 @@ async fn health() -> Json<HealthResponse> {
     })
 }
 
-#[tokio::main]
-async fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
-        .init();
+async fn readiness(State(state): State<AppState>) -> (StatusCode, Json<ReadinessResponse>) {
+    let configured = state.database.is_some();
+    let ready = database::is_ready(state.database.as_ref(), state.readiness_timeout).await;
 
-    let host = env::var("HOST").unwrap_or_else(|_| "0.0.0.0".to_owned());
-    let port = env::var("PORT")
-        .unwrap_or_else(|_| "3000".to_owned())
-        .parse::<u16>()
-        .expect("PORT must be a valid TCP port");
+    let (status, database_status, http_status) = if ready {
+        ("ready", "ready", StatusCode::OK)
+    } else if configured {
+        ("not_ready", "unavailable", StatusCode::SERVICE_UNAVAILABLE)
+    } else {
+        ("not_ready", "not_configured", StatusCode::SERVICE_UNAVAILABLE)
+    };
+
+    (
+        http_status,
+        Json(ReadinessResponse {
+            status,
+            service: "minto-api",
+            database: database_status,
+        }),
+    )
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+
+    let config = config::AppConfig::from_env()?;
+    let host = config.host;
+    let port = config.port;
+    let (database, readiness_timeout) = match config.database {
+        Some(database_config) => {
+            let timeout = database_config.acquire_timeout;
+            (Some(database::create_pool(database_config)), timeout)
+        }
+        None => (None, Duration::from_secs(3)),
+    };
 
     let app = Router::new()
         .route("/health", get(health))
-        .route("/api/v1/health", get(health));
+        .route("/api/v1/health", get(health))
+        .route("/ready", get(readiness))
+        .route("/api/v1/ready", get(readiness))
+        .with_state(AppState {
+            database,
+            readiness_timeout,
+        });
 
-    let listener = tokio::net::TcpListener::bind((host.as_str(), port))
-        .await
-        .expect("failed to bind HTTP listener");
+    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    let address = listener.local_addr()?;
+    tracing::info!(%address, "Minto API listening");
 
-    let addr = listener.local_addr().expect("listener address unavailable");
-    tracing::info!(%addr, "Minto API listening");
-    axum::serve(listener, app)
-        .await
-        .expect("HTTP server failed");
+    axum::serve(listener, app).await?;
+    Ok(())
 }
