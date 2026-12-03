@@ -2,6 +2,7 @@ pub mod auth;
 mod config;
 mod database;
 pub mod money;
+pub mod source_accounts;
 pub mod trip_accounting;
 pub mod user_transaction;
 
