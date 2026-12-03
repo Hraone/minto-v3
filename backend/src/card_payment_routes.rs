@@ -254,9 +254,7 @@ pub(super) async fn create_card_payment(
     .bind(leg_idempotency_key(base_key, in_suffix))
     .fetch_one(&mut *transaction)
     .await
-    .map_err(|_| {
-                error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
-            })?;
+    .map_err(|_| error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed"))?;
 
     let stored_group = sqlx::query_scalar::<_, Uuid>(
         "SELECT outgoing.transfer_group
@@ -418,17 +416,15 @@ pub(super) async fn create_card_payment(
             .execute(&mut *transaction)
             .await
             .map_err(|_| {
-                        error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
-                    })?;
+                error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
+            })?;
         }
     }
 
     transaction
         .commit()
         .await
-        .map_err(|_| {
-                        error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
-                    })?;
+        .map_err(|_| error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed"))?;
 
     Ok(Json(CreateCardPaymentResponse {
         ok: true,
