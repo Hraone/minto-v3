@@ -129,7 +129,7 @@ impl Authenticator {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct AuthError;
 
 impl IntoResponse for AuthError {
