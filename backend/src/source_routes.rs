@@ -4,11 +4,7 @@
 //! repeats the authenticated user filter. Amounts are emitted as paise strings
 //! so clients cannot lose precision in JavaScript number conversion.
 
-use axum::{
-    Extension, Json,
-    extract::State,
-    http::StatusCode,
-};
+use axum::{Extension, Json, extract::State, http::StatusCode};
 use serde::Serialize;
 use sqlx::Row;
 
@@ -80,7 +76,9 @@ fn balance_view(source: &SourceRow, balance: &AccountBalance) -> SourceBalanceVi
 }
 
 fn parse_paise(value: &str) -> Result<u64, SourceBalanceError> {
-    value.parse::<u64>().map_err(|_| SourceBalanceError::Overflow)
+    value
+        .parse::<u64>()
+        .map_err(|_| SourceBalanceError::Overflow)
 }
 
 fn error_response(status: StatusCode, code: &'static str) -> (StatusCode, Json<ApiError>) {
@@ -132,7 +130,9 @@ pub(super) async fn source_balances(
             .try_get::<String, _>("opening_paise")
             .ok()
             .and_then(|value| parse_paise(&value).ok())
-            .ok_or_else(|| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+            .ok_or_else(|| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?;
         let minimum = row
             .try_get::<String, _>("minimum_paise")
             .ok()
@@ -147,17 +147,19 @@ pub(super) async fn source_balances(
             .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
 
         sources.push(SourceRow {
-            id: row
-                .try_get("id")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            name: row
-                .try_get("name")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            id: row.try_get("id").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            name: row.try_get("name").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
             source_type: response_type,
             source: AccountSource {
                 id: row
                     .try_get::<i32, _>("id")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?
+                    .map_err(|_| {
+                        error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                    })?
                     .to_string(),
                 kind,
                 opening_balance_paise: opening,
@@ -207,7 +209,10 @@ pub(super) async fn source_balances(
     }
 
     let balances = compute_source_balances(
-        &sources.iter().map(|source| source.source.clone()).collect::<Vec<_>>(),
+        &sources
+            .iter()
+            .map(|source| source.source.clone())
+            .collect::<Vec<_>>(),
         &transactions,
     )
     .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
@@ -232,7 +237,10 @@ mod tests {
 
     #[test]
     fn recognizes_v2_source_types_and_rejects_unknown_values() {
-        assert_eq!(source_kind("savings"), Some((SourceKind::Savings, "savings")));
+        assert_eq!(
+            source_kind("savings"),
+            Some((SourceKind::Savings, "savings"))
+        );
         assert_eq!(source_kind("cash"), Some((SourceKind::Cash, "cash")));
         assert_eq!(
             source_kind("credit_card"),
