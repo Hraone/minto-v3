@@ -73,6 +73,7 @@ struct SafeToSpend {
     spendable_before_commitments_paise: String,
     committed_paise: String,
     safe_to_spend_paise: String,
+    commitments_complete: bool,
     commitment_shortfall_paise: String,
     minimum_balance_shortfall_paise: String,
     minimum_balance_accounts: Vec<AccountMinimumShortfall>,
@@ -397,6 +398,7 @@ pub(super) async fn get_dashboard(
     .fetch_all(&mut *transaction)
     .await;
 
+    let card_forecasts_available = card_forecast_rows.is_ok();
     let mut card_forecasts = Vec::new();
     if let Ok(rows) = card_forecast_rows {
         for row in rows {
@@ -472,6 +474,7 @@ pub(super) async fn get_dashboard(
     .fetch_all(&mut *transaction)
     .await;
 
+    let fixed_commitments_available = fixed_commitment_rows.is_ok();
     let mut upcoming_commitments = Vec::new();
     if let Ok(rows) = fixed_commitment_rows {
         for row in rows {
@@ -672,6 +675,7 @@ pub(super) async fn get_dashboard(
         spendable_before_commitments_paise: spendable_before_commitments_paise.to_string(),
         committed_paise: committed_paise.to_string(),
         safe_to_spend_paise: safe_to_spend_paise.to_string(),
+        commitments_complete: card_forecasts_available && fixed_commitments_available,
         commitment_shortfall_paise: commitment_shortfall_paise.to_string(),
         minimum_balance_shortfall_paise: minimum_balance_shortfall_paise.to_string(),
         minimum_balance_accounts,
