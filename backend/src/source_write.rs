@@ -1,6 +1,6 @@
 //! Authenticated account-source creation for savings, cash, and credit cards.
 
-use axum::{Extension, Json, extract::State, http::StatusCode};
+use axum::{Extension, Json, extract::{Path, State}, http::StatusCode};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -311,6 +311,110 @@ pub(super) async fn create_source(
         id,
         name,
         source_type: source_type.to_owned(),
+    }))
+}
+
+#[derive(Deserialize)]
+pub(super) struct UpdateIdentifierRequest {
+    account_identifier: Option<String>,
+    account_identifier_position: Option<String>,
+}
+
+#[derive(Serialize)]
+pub(super) struct UpdateIdentifierResponse {
+    id: i32,
+    updated: bool,
+}
+
+pub(super) async fn update_source_identifier(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(source_id): Path<i32>,
+    Json(request): Json<UpdateIdentifierRequest>,
+) -> Result<Json<UpdateIdentifierResponse>, (StatusCode, Json<ApiError>)> {
+    let identifier = request.account_identifier.as_deref().unwrap_or("").trim();
+    if !account_identifier_is_valid(identifier) {
+        return Err(error_response(
+            StatusCode::BAD_REQUEST,
+            "invalid_source",
+            "Enter exactly four digits, or leave the identifier blank.",
+        ));
+    }
+    let position = request
+        .account_identifier_position
+        .as_deref()
+        .unwrap_or("last");
+    if !matches!(position, "first" | "last") {
+        return Err(error_response(
+            StatusCode::BAD_REQUEST,
+            "invalid_source",
+            "Choose whether the identifier uses the first or last four digits.",
+        ));
+    }
+
+    let Some(pool) = state.database.as_ref() else {
+        return Err(error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "database_unavailable",
+            "Account sources are temporarily unavailable.",
+        ));
+    };
+    let mut transaction = begin_user_transaction(pool, &user).await.map_err(|_| {
+        error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "database_unavailable",
+            "Account sources are temporarily unavailable.",
+        )
+    })?;
+
+    let update = sqlx::query_scalar::<_, i32>(
+        "UPDATE public.user_sources \
+         SET account_identifier = $1, account_identifier_position = $2 \
+         WHERE id = $3 AND user_id = $4 RETURNING id",
+    )
+    .bind(if identifier.is_empty() { None } else { Some(identifier) })
+    .bind(position)
+    .bind(source_id)
+    .bind(user.user_id)
+    .fetch_optional(&mut *transaction)
+    .await;
+
+    let updated_id = match update {
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            return Err(error_response(
+                StatusCode::NOT_FOUND,
+                "source_not_found",
+                "That account could not be found.",
+            ));
+        }
+        Err(sqlx::Error::Database(error)) if error.code().as_deref() == Some("23505") => {
+            return Err(error_response(
+                StatusCode::CONFLICT,
+                "source_identifier_conflict",
+                "An account with this name and identifier already exists.",
+            ));
+        }
+        Err(_) => {
+            return Err(error_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "database_unavailable",
+                "Account sources are temporarily unavailable.",
+            ));
+        }
+    };
+
+    transaction.commit().await.map_err(|_| {
+        error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "database_unavailable",
+            "Account sources are temporarily unavailable.",
+        )
+    })?;
+
+    Ok(Json(UpdateIdentifierResponse {
+        id: updated_id,
+        updated: true,
     }))
 }
 
