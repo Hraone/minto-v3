@@ -5,8 +5,9 @@
 - Phase 0 — Discovery and audit: In progress; initial route and database inventories are partial.
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
-- Phase 3 — Authenticated Rust foundation: In progress on a review branch; JWT verification, protected identity route, and transaction-scoped RLS helper are implemented; live RLS and pooled-connection verification remain pending.
-- Phases 4–8 — Feature migration, hardening, and rollout: Not started.
+- Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
+- Phase 4 — Core finance: In progress; exact integer-paise amount type and V2 equal-split behavior are implemented; request parsing, API handlers, DB queries, and remaining finance features are pending.
+- Phases 5–8 — Social/trip migration, administration, hardening, and rollout: Not started.
 
 ## Phase 1 — Shared database coexistence foundation
 
@@ -27,13 +28,13 @@
 - [ ] Capture authenticated request/response results, query counts, and timings for representative journeys
 - [ ] Add executable Rust parity tests as the corresponding V3 calculation modules are implemented
 
-## Phase 3 — Authenticated Rust foundation (in progress)
+## Phase 3 — Authenticated Rust foundation (code complete; runtime verification pending)
 
 - [x] Add Supabase JWT signature, issuer, audience, expiry, subject, and role validation
 - [x] Add a protected current-user identity route
 - [x] Add the user-scoped SQLx transaction helper with transaction-local claims and the fixed authenticated role
 - [x] Document secret configuration and authentication behavior
-- [ ] Confirm compilation, formatting, and linting in CI
+- [x] Confirm compilation, formatting, linting, and unit tests in CI
 - [ ] Verify cross-user denial and pooled-connection context cleanup against the selected Supabase project using the two designated test accounts
 - [ ] Confirm project signing algorithm and runtime role grants
 
@@ -64,7 +65,7 @@
 ## Backend foundation
 
 - [x] Configuration and secret validation
-- [ ] Supabase JWT verification
+- [x] Supabase JWT verification
 - [x] SQLx pool and readiness checks
 - [ ] Error model and request tracing
 - [ ] OpenAPI specification
@@ -90,3 +91,13 @@
 - [ ] Staging rollout and monitoring
 - [ ] Rollback rehearsal
 - [ ] Explicit V2 retirement approval
+
+## Phase 4 — Core finance (in progress)
+
+- [x] Add bounded positive paise representation with integer-only formatting
+- [x] Implement equal split with remainder paise assigned in input order
+- [x] Document unresolved V2 float input-rounding compatibility
+- [ ] Select and document the V3 request amount parsing rule
+- [ ] Migrate accounts and transaction capability one route at a time
+- [ ] Migrate transfers, budgets, credit cards, dashboard, and net worth
+- [ ] Add executable V2/V3 parity for each implemented calculation and route
