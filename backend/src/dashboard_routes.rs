@@ -263,14 +263,13 @@ pub(super) async fn get_dashboard(
         });
     }
 
-    let (local_today, commitment_cutoff) =
-        sqlx::query_as::<_, (String, String)>(
-            "SELECT today::text, (today + 31)::text
+    let (local_today, commitment_cutoff) = sqlx::query_as::<_, (String, String)>(
+        "SELECT today::text, (today + 31)::text
              FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS today) AS clock",
-        )
-        .fetch_one(&mut *transaction)
-        .await
-        .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+    )
+    .fetch_one(&mut *transaction)
+    .await
+    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
 
     let card_forecast_rows = sqlx::query(
         "WITH clock AS (
@@ -371,20 +370,22 @@ pub(super) async fn get_dashboard(
             card_forecasts.push(CardForecast {
                 source_id: row
                     .try_get::<i32, _>("source_id")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?
+                    .map_err(|_| {
+                        error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                    })?
                     .to_string(),
-                source_name: row
-                    .try_get("source_name")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-                expected_bill_paise: row
-                    .try_get("expected_bill_paise")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-                statement_date: row
-                    .try_get("statement_date")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-                due_date: row
-                    .try_get("due_date")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                source_name: row.try_get("source_name").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
+                expected_bill_paise: row.try_get("expected_bill_paise").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
+                statement_date: row.try_get("statement_date").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
+                due_date: row.try_get("due_date").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
             });
         }
     } else {
@@ -442,18 +443,18 @@ pub(super) async fn get_dashboard(
     if let Ok(rows) = fixed_commitment_rows {
         for row in rows {
             upcoming_commitments.push(UpcomingCommitment {
-                kind: row
-                    .try_get("kind")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-                name: row
-                    .try_get("name")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-                amount_paise: row
-                    .try_get("amount_paise")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-                due_date: row
-                    .try_get("due_date")
-                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                kind: row.try_get("kind").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
+                name: row.try_get("name").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
+                amount_paise: row.try_get("amount_paise").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
+                due_date: row.try_get("due_date").map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
             });
         }
     } else {
@@ -478,9 +479,8 @@ pub(super) async fn get_dashboard(
             });
         }
     }
-    upcoming_commitments.sort_by(|left, right| {
-        (&left.due_date, &left.name).cmp(&(&right.due_date, &right.name))
-    });
+    upcoming_commitments
+        .sort_by(|left, right| (&left.due_date, &left.name).cmp(&(&right.due_date, &right.name)));
 
     let recent_rows = sqlx::query(
         "SELECT txn.id, txn.direction, txn.category,
