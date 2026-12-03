@@ -72,8 +72,6 @@ struct DashboardFlow {
     expense_by_category: Vec<DashboardAmountRow>,
     outgoing_by_category: Vec<DashboardAmountRow>,
     spend_by_source: Vec<DashboardSourceRow>,
-    card_forecasts: Vec<CardForecast>,
-    upcoming_commitments: Vec<UpcomingCommitment>,
 }
 
 #[derive(Serialize)]
@@ -567,8 +565,6 @@ pub(super) async fn get_dashboard(
             expense_by_category,
             outgoing_by_category,
             spend_by_source,
-            card_forecasts: card_forecasts.clone(),
-            upcoming_commitments: upcoming_commitments.clone(),
         },
         card_forecasts,
         upcoming_commitments,
