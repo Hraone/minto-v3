@@ -13,4 +13,4 @@ It records the source-derived V2 rules:
 
 Amounts enter this module as paise. String parsing is implemented separately in the V2-compatible money helper, but routes do not call it yet. The module's tests exercise source-derived cases but are not live database/RLS tests.
 
-Compatibility limit still to review: V2 uses Unicode `casefold()` for legacy display-name aliases, while this Rust helper uses lowercase normalization. Prefer stable member IDs and add fixtures for Unicode aliases before claiming full parity. The suggestion function requires the caller to pass balances in the same member order used by the V2 map.
+Legacy display-name aliases use full Unicode case folding through ICU4X, with a regression case for `Straße`/`STRASSE`. The Unicode data-version match against the Python runtime has not been exhaustively verified. Prefer stable member IDs. The suggestion function requires balances in the same member order used by the V2 map; ties preserve that order.
