@@ -2,7 +2,11 @@
 
 use std::collections::HashMap;
 
-use axum::{Extension, Json, extract::{Path, State}, http::StatusCode};
+use axum::{
+    Extension, Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, postgres::PgRow};
 
@@ -194,7 +198,12 @@ pub(super) async fn upsert_budget(
             | crate::money::AmountParseError::Negative
             | crate::money::AmountParseError::Zero
             | crate::money::AmountParseError::AboveLimit,
-        ) => return Err(error_response(StatusCode::BAD_REQUEST, "invalid_budget_amount")),
+        ) => {
+            return Err(error_response(
+                StatusCode::BAD_REQUEST,
+                "invalid_budget_amount",
+            ));
+        }
     };
 
     let Some(pool) = state.database.as_ref() else {
@@ -211,10 +220,7 @@ pub(super) async fn upsert_budget(
         .await
         .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
     if !valid {
-        return Err(error_response(
-            StatusCode::BAD_REQUEST,
-            "invalid_category",
-        ));
+        return Err(error_response(StatusCode::BAD_REQUEST, "invalid_category"));
     }
 
     let month_start = current_month_start(&mut transaction)
