@@ -1,6 +1,10 @@
 //! Authenticated deletion of personal transactions and linked transfer legs.
 
-use axum::{Extension, Json, extract::{Path, State}, http::StatusCode};
+use axum::{
+    Extension, Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -56,7 +60,10 @@ pub(super) async fn delete_transaction(
     .await
     .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
     let Some(transfer_group) = transfer_group else {
-        return Err(error_response(StatusCode::NOT_FOUND, "transaction_not_found"));
+        return Err(error_response(
+            StatusCode::NOT_FOUND,
+            "transaction_not_found",
+        ));
     };
 
     let paired_ids = if let Some(group) = transfer_group {
@@ -128,7 +135,10 @@ mod tests {
     #[test]
     fn deleting_a_transfer_leg_includes_each_linked_owned_id_once() {
         let group = Uuid::nil();
-        assert_eq!(deletion_ids(2, Some(group), vec![1, 2, 3, 3]), vec![1, 2, 3]);
+        assert_eq!(
+            deletion_ids(2, Some(group), vec![1, 2, 3, 3]),
+            vec![1, 2, 3]
+        );
     }
 
     #[test]
