@@ -170,12 +170,12 @@ pub(super) async fn get_dashboard(
     let mut expense_by_category = Vec::with_capacity(expense_rows.len());
     for row in expense_rows {
         expense_by_category.push(DashboardAmountRow {
-            category: row
-                .try_get("category")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            amount_paise: row
-                .try_get("amount_paise")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            category: row.try_get("category").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            amount_paise: row.try_get("amount_paise").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
         });
     }
 
@@ -208,12 +208,12 @@ pub(super) async fn get_dashboard(
     let mut outgoing_by_category = Vec::with_capacity(outgoing_rows.len());
     for row in outgoing_rows {
         outgoing_by_category.push(DashboardAmountRow {
-            category: row
-                .try_get("label")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            amount_paise: row
-                .try_get("amount_paise")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            category: row.try_get("label").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            amount_paise: row.try_get("amount_paise").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
         });
     }
 
@@ -238,12 +238,12 @@ pub(super) async fn get_dashboard(
     let mut spend_by_source = Vec::with_capacity(source_rows.len());
     for row in source_rows {
         spend_by_source.push(DashboardSourceRow {
-            source_name: row
-                .try_get("source_name")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            amount_paise: row
-                .try_get("amount_paise")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            source_name: row.try_get("source_name").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            amount_paise: row.try_get("amount_paise").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
         });
     }
 
@@ -275,41 +275,43 @@ pub(super) async fn get_dashboard(
             .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?
             .map(|id| id.to_string());
         recent_transactions.push(RecentTransaction {
-            id: row
-                .try_get("id")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            direction: row
-                .try_get("direction")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            category: row
-                .try_get("category")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            expense_category: row
-                .try_get("expense_category")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            investment_category: row
-                .try_get("investment_category")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            id: row.try_get("id").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            direction: row.try_get("direction").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            category: row.try_get("category").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            expense_category: row.try_get("expense_category").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            investment_category: row.try_get("investment_category").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
             source_id,
-            amount_paise: row
-                .try_get("amount_paise")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            amount_paise: row.try_get("amount_paise").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
             currency: row
                 .try_get::<Option<String>, _>("currency")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?
+                .map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?
                 .unwrap_or_else(|| "INR".to_owned()),
-            description: row
-                .try_get("description")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            transaction_date: row
-                .try_get("transaction_date")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            source_name: row
-                .try_get("source_name")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            source_type: row
-                .try_get("source_type")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            description: row.try_get("description").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            transaction_date: row.try_get("transaction_date").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            source_name: row.try_get("source_name").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            source_type: row.try_get("source_type").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
         });
     }
 
