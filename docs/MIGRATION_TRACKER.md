@@ -6,7 +6,7 @@
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; exact integer-paise amount type and V2 equal-split behavior are implemented; request parsing, API handlers, DB queries, and remaining finance features are pending.
+- Phase 4 — Core finance: In progress; integer-paise amounts, equal splits, and isolated V2-compatible amount parsing with edge-case tests pass CI; route handlers, DB queries, and remaining finance features are pending.
 - Phases 5–8 — Social/trip migration, administration, hardening, and rollout: Not started.
 
 ## Phase 1 — Shared database coexistence foundation
@@ -49,7 +49,7 @@
 
 ## Discovery
 
-- [x] Extract initial Flask route inventory (104 route decorators)
+- [x] Extract initial Flask route inventory (105 route decorators; includes health/version/static routes)
 - [ ] Complete request/response and frontend API contract mapping
 - [x] Extract preliminary table/function/index inventory from primary SQL files
 - [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping
@@ -96,8 +96,9 @@
 
 - [x] Add bounded positive paise representation with integer-only formatting
 - [x] Implement equal split with remainder paise assigned in input order
-- [x] Document unresolved V2 float input-rounding compatibility
-- [ ] Select and document the V3 request amount parsing rule
+- [x] Implement and test the V2 float-then-round amount parser in integer paise
+- [x] Document its validation order and rounded-zero edge case
+- [ ] Wire parsing into each finance route with route-specific zero/default handling
 - [ ] Migrate accounts and transaction capability one route at a time
 - [ ] Migrate transfers, budgets, credit cards, dashboard, and net worth
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
