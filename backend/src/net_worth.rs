@@ -5,8 +5,15 @@
 
 use crate::{
     source_accounts::{AccountBalance, AccountSource, Direction, SourceKind},
-    trip_accounting::ShareStatus,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TripTripShareStatus {
+    Pending,
+    Accepted,
+    Settled,
+    Rejected,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetWorthCategory {
@@ -21,7 +28,7 @@ pub struct NetWorthTransaction {
     pub direction: Direction,
     pub category: NetWorthCategory,
     pub trip_expense_share_id: Option<String>,
-    pub trip_share_status: Option<ShareStatus>,
+    pub trip_share_status: Option<TripShareStatus>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,7 +146,7 @@ pub fn compute_net_worth(
                 let counts_as_asset = transaction.trip_expense_share_id.is_none()
                     || matches!(
                         transaction.trip_share_status,
-                        Some(ShareStatus::Pending | ShareStatus::Accepted | ShareStatus::Settled)
+                        Some(TripShareStatus::Pending | TripShareStatus::Accepted | TripShareStatus::Settled)
                     );
                 if counts_as_asset {
                     add_signed(&mut lent_paise, transaction.amount_paise, transaction.direction)?;
@@ -196,14 +203,9 @@ pub fn compute_net_worth(
 mod tests {
     use super::{
         ManualItemType, ManualNetWorthItem, NetWorthCategory, NetWorthTransaction,
-        compute_net_worth,
+        TripShareStatus, compute_net_worth,
     };
-    use crate::{
-        source_accounts::{
-            AccountBalance, AccountSource, Direction, SourceKind,
-        },
-        trip_accounting::ShareStatus,
-    };
+    use crate::source_accounts::{AccountBalance, AccountSource, Direction, SourceKind};
 
     fn source(kind: SourceKind, limit: Option<u64>) -> AccountSource {
         AccountSource {
@@ -231,7 +233,7 @@ mod tests {
         direction: Direction,
         category: NetWorthCategory,
         share_id: Option<&str>,
-        share_status: Option<ShareStatus>,
+        share_status: Option<TripShareStatus>,
     ) -> NetWorthTransaction {
         NetWorthTransaction {
             amount_paise,
@@ -262,8 +264,8 @@ mod tests {
             transaction(1_000, Direction::In, NetWorthCategory::Investment, None, None),
             transaction(2_000, Direction::Out, NetWorthCategory::Lending, None, None),
             transaction(500, Direction::In, NetWorthCategory::Lending, None, None),
-            transaction(700, Direction::Out, NetWorthCategory::Lending, Some("share-1"), Some(ShareStatus::Pending)),
-            transaction(300, Direction::Out, NetWorthCategory::Lending, Some("share-2"), Some(ShareStatus::Rejected)),
+            transaction(700, Direction::Out, NetWorthCategory::Lending, Some("share-1"), Some(TripShareStatus::Pending)),
+            transaction(300, Direction::Out, NetWorthCategory::Lending, Some("share-2"), Some(TripShareStatus::Rejected)),
             transaction(900, Direction::Out, NetWorthCategory::Other, None, None),
         ];
         let manual = vec![
