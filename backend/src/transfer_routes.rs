@@ -82,9 +82,11 @@ pub(super) async fn create_transfer(
             | AmountParseError::AboveLimit,
         ) => return Err(error_response(StatusCode::BAD_REQUEST, "invalid_amount")),
     };
-    let (from_source_id, to_source_id) =
-        parse_source_pair(request.from_source_id.as_deref(), request.to_source_id.as_deref())
-            .map_err(|_| error_response(StatusCode::BAD_REQUEST, "invalid_sources"))?;
+    let (from_source_id, to_source_id) = parse_source_pair(
+        request.from_source_id.as_deref(),
+        request.to_source_id.as_deref(),
+    )
+    .map_err(|_| error_response(StatusCode::BAD_REQUEST, "invalid_sources"))?;
 
     let Some(pool) = state.database.as_ref() else {
         return Err(error_response(
@@ -107,10 +109,7 @@ pub(super) async fn create_transfer(
     .await
     .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
     if active_savings_count != 2 {
-        return Err(error_response(
-            StatusCode::BAD_REQUEST,
-            "invalid_sources",
-        ));
+        return Err(error_response(StatusCode::BAD_REQUEST, "invalid_sources"));
     }
 
     let transfer_group = Uuid::new_v4();
