@@ -28,6 +28,14 @@ struct SourceBalanceView {
     id: String,
     name: String,
     source_type: &'static str,
+    account_identifier: Option<String>,
+    account_identifier_position: Option<String>,
+    opening_balance_paise: String,
+    minimum_balance_paise: String,
+    credit_limit_paise: Option<String>,
+    statement_day: Option<i32>,
+    payment_due_days: Option<i32>,
+    billing_cycle_enabled: bool,
     balance_paise: Option<String>,
     outstanding_paise: Option<String>,
     limit_left_paise: Option<String>,
@@ -43,6 +51,11 @@ struct SourceRow {
     id: i32,
     name: String,
     source_type: &'static str,
+    account_identifier: Option<String>,
+    account_identifier_position: Option<String>,
+    statement_day: Option<i32>,
+    payment_due_days: Option<i32>,
+    billing_cycle_enabled: bool,
     source: AccountSource,
 }
 
@@ -68,6 +81,14 @@ fn balance_view(source: &SourceRow, balance: &AccountBalance) -> SourceBalanceVi
         id: source.id.to_string(),
         name: source.name.clone(),
         source_type: source.source_type,
+        account_identifier: source.account_identifier.clone(),
+        account_identifier_position: source.account_identifier_position.clone(),
+        opening_balance_paise: source.source.opening_balance_paise.to_string(),
+        minimum_balance_paise: source.source.minimum_balance_paise.to_string(),
+        credit_limit_paise: source.source.credit_limit_paise.map(|value| value.to_string()),
+        statement_day: source.statement_day,
+        payment_due_days: source.payment_due_days,
+        billing_cycle_enabled: source.billing_cycle_enabled,
         balance_paise: paise_string(balance.balance_paise),
         outstanding_paise: unsigned_paise_string(balance.outstanding_paise),
         limit_left_paise: unsigned_paise_string(balance.limit_left_paise),
@@ -100,7 +121,8 @@ pub(super) async fn source_balances(
         .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
 
     let source_rows = sqlx::query(
-        "SELECT id, name, source_type, \
+        "SELECT id, name, source_type, account_identifier, account_identifier_position, \
+         statement_day, payment_due_days, COALESCE(billing_cycle_enabled, FALSE) AS billing_cycle_enabled, \
          round(COALESCE(opening_balance, 0) * 100)::text AS opening_paise, \
          round(COALESCE(minimum_balance, 0) * 100)::text AS minimum_paise, \
          CASE WHEN credit_limit IS NULL OR credit_limit <= 0 THEN NULL \
@@ -156,6 +178,23 @@ pub(super) async fn source_balances(
                 error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
             })?,
             source_type: response_type,
+            account_identifier: row.try_get("account_identifier").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            account_identifier_position: row
+                .try_get("account_identifier_position")
+                .map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
+            statement_day: row.try_get("statement_day").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            payment_due_days: row.try_get("payment_due_days").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            billing_cycle_enabled: row.try_get("billing_cycle_enabled").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
             source: AccountSource {
                 id: row
                     .try_get::<i32, _>("id")
@@ -259,6 +298,11 @@ mod tests {
             id: 5,
             name: "Main account".to_owned(),
             source_type: "savings",
+            account_identifier: Some("0042".to_owned()),
+            account_identifier_position: Some("last".to_owned()),
+            statement_day: None,
+            payment_due_days: None,
+            billing_cycle_enabled: false,
             source: AccountSource {
                 id: "5".to_owned(),
                 kind: SourceKind::Savings,
@@ -278,6 +322,9 @@ mod tests {
 
         let view = balance_view(&source, &balance);
         assert_eq!(view.balance_paise.as_deref(), Some("-1234567890123456789"));
+        assert_eq!(view.account_identifier.as_deref(), Some("0042"));
+        assert_eq!(view.opening_balance_paise, "0");
+        assert_eq!(view.minimum_balance_paise, "0");
         assert_eq!(view.outstanding_paise, None);
         assert!(view.below_minimum);
     }
