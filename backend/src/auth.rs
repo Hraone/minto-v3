@@ -134,8 +134,18 @@ pub(crate) struct AuthError;
 
 impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
-        (StatusCode::UNAUTHORIZED, "unauthorized").into_response()
+        api_error(StatusCode::UNAUTHORIZED, "unauthorized", "Authentication required")
     }
+}
+
+fn api_error(status: StatusCode, code: &'static str, message: &'static str) -> Response {
+    (
+        status,
+        axum::Json(serde_json::json!({
+            "error": { "code": code, "message": message }
+        })),
+    )
+        .into_response()
 }
 
 pub(crate) async fn require_authenticated(
@@ -144,11 +154,11 @@ pub(crate) async fn require_authenticated(
     next: Next,
 ) -> Response {
     let Some(authenticator) = authenticator else {
-        return (
+        return api_error(
             StatusCode::SERVICE_UNAVAILABLE,
-            "authentication is not configured",
-        )
-            .into_response();
+            "authentication_unavailable",
+            "Authentication is not configured",
+        );
     };
 
     let token = request
