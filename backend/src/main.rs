@@ -13,8 +13,8 @@ pub mod user_transaction;
 use std::time::Duration;
 
 use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
-use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
 use axum::routing::post;
+use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
 use serde::Serialize;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
