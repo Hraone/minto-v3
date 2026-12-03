@@ -344,7 +344,6 @@ mod tests {
     use crate::money::{AmountPaise, ParsedAmount, parse_v2_amount};
     use serde_json::Value;
 
-
     fn fixture_id(value: &Value) -> String {
         value
             .as_str()
@@ -469,14 +468,8 @@ mod tests {
                 })
                 .collect();
 
-            let balances = calculate_balances(
-                &members,
-                &expenses,
-                &shares,
-                &settlements,
-                &legacy,
-            )
-            .expect("fixture balances fit");
+            let balances = calculate_balances(&members, &expenses, &shares, &settlements, &legacy)
+                .expect("fixture balances fit");
             for (metric, field) in [
                 ("paid_paise", "paid_paise"),
                 ("owed_paise", "owed_paise"),
@@ -490,7 +483,12 @@ mod tests {
                             "owed_paise" => i128::try_from(balance.owed_paise).unwrap(),
                             _ => balance.net_paise,
                         };
-                        assert_eq!(actual, expected_value.as_i64().unwrap().into(), "{}", case["id"]);
+                        assert_eq!(
+                            actual,
+                            expected_value.as_i64().unwrap().into(),
+                            "{}",
+                            case["id"]
+                        );
                     }
                 }
             }
@@ -503,7 +501,8 @@ mod tests {
                 .collect();
             let payables = payables_for_user(&member_ids, &expenses, &shares, &settlements)
                 .expect("fixture payables fit");
-            let expected_payables = u128::from(expected["trip_payables_rupees"].as_u64().unwrap()) * 100;
+            let expected_payables =
+                u128::from(expected["trip_payables_rupees"].as_u64().unwrap()) * 100;
             assert_eq!(payables, expected_payables, "{}", case["id"]);
         }
 
@@ -516,11 +515,17 @@ mod tests {
             let expected_payments = expected["payments"].as_array().unwrap();
             assert_eq!(suggestions.len(), expected_payments.len(), "{}", case["id"]);
             for (suggestion, payment) in suggestions.iter().zip(expected_payments) {
-                assert_eq!(suggestion.from_member_id, fixture_id(&payment["from_member_id"]));
-                assert_eq!(suggestion.to_member_id, fixture_id(&payment["to_member_id"]));
+                assert_eq!(
+                    suggestion.from_member_id,
+                    fixture_id(&payment["from_member_id"])
+                );
+                assert_eq!(
+                    suggestion.to_member_id,
+                    fixture_id(&payment["to_member_id"])
+                );
                 assert_eq!(
                     suggestion.amount_paise,
-                    u128::from(fixture_amount_paise(&payment["amount_rupees"].clone())),
+                    u128::from(fixture_amount_paise(&payment["amount_rupees"])),
                     "{}",
                     case["id"]
                 );
@@ -529,8 +534,14 @@ mod tests {
 
         if let Some(total) = input.get("total_paise").and_then(Value::as_u64) {
             let names = input["names"].as_array().unwrap();
-            let split = AmountPaise::new(total).unwrap().split_equally(names.len()).unwrap();
-            assert_eq!(split.iter().map(|amount| amount.paise()).sum::<u64>(), total);
+            let split = AmountPaise::new(total)
+                .unwrap()
+                .split_equally(names.len())
+                .unwrap();
+            assert_eq!(
+                split.iter().map(|amount| amount.paise()).sum::<u64>(),
+                total
+            );
             for (name, amount) in names.iter().zip(split) {
                 assert_eq!(
                     expected["shares_paise"][name.as_str().unwrap()].as_u64(),
