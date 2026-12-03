@@ -32,6 +32,23 @@ struct DashboardSourceRow {
 }
 
 #[derive(Serialize)]
+struct CardForecast {
+    source_id: String,
+    source_name: String,
+    expected_bill_paise: String,
+    statement_date: Option<String>,
+    due_date: Option<String>,
+}
+
+#[derive(Serialize)]
+struct UpcomingCommitment {
+    kind: String,
+    name: String,
+    amount_paise: String,
+    due_date: String,
+}
+
+#[derive(Serialize)]
 struct RecentTransaction {
     id: i32,
     direction: String,
@@ -55,6 +72,8 @@ struct DashboardFlow {
     expense_by_category: Vec<DashboardAmountRow>,
     outgoing_by_category: Vec<DashboardAmountRow>,
     spend_by_source: Vec<DashboardSourceRow>,
+    card_forecasts: Vec<CardForecast>,
+    upcoming_commitments: Vec<UpcomingCommitment>,
 }
 
 #[derive(Serialize)]
@@ -62,6 +81,8 @@ pub(super) struct DashboardResponse {
     period: String,
     period_start: Option<String>,
     flow: DashboardFlow,
+    card_forecasts: Vec<CardForecast>,
+    upcoming_commitments: Vec<UpcomingCommitment>,
     recent_transactions: Vec<RecentTransaction>,
 }
 
@@ -244,6 +265,225 @@ pub(super) async fn get_dashboard(
         });
     }
 
+    let (local_today, commitment_cutoff) =
+        sqlx::query_as::<_, (String, String)>(
+            "SELECT today::text, (today + 31)::text
+             FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS today) AS clock",
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+
+    let card_forecast_rows = sqlx::query(
+        "WITH clock AS (
+             SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS today
+         ),
+         cards AS (
+             SELECT source.id, source.name, source.statement_day,
+                    source.payment_due_days,
+                    (source.billing_cycle_enabled AND source.statement_day IS NOT NULL)
+                        AS cycle_configured,
+                    COALESCE(source.statement_day, 1) AS statement_day,
+                    clock.today,
+                    date_trunc('month', clock.today)::date AS month_start
+             FROM public.user_sources AS source
+             CROSS JOIN clock
+             WHERE source.user_id = $1 AND source.active = TRUE
+               AND source.source_type = 'credit_card'
+         ),
+         cycle_days AS (
+             SELECT cards.*,
+                    (month_start
+                       + LEAST(statement_day,
+                           EXTRACT(DAY FROM (month_start + INTERVAL '1 month'
+                               - INTERVAL '1 day'))::int) - 1) AS statement_this_month,
+                    ((month_start - INTERVAL '1 month')::date
+                       + LEAST(statement_day,
+                           EXTRACT(DAY FROM (month_start - 1))::int) - 1)
+                        AS statement_previous_month,
+                    ((month_start + INTERVAL '1 month')::date
+                       + LEAST(statement_day,
+                           EXTRACT(DAY FROM (month_start + INTERVAL '2 months'
+                               - INTERVAL '1 day'))::int) - 1)
+                        AS statement_next_month
+             FROM cards
+         ),
+         cycles AS (
+             SELECT cycle_days.*,
+                    CASE WHEN today >= statement_this_month
+                         THEN statement_this_month + 1
+                         ELSE statement_previous_month + 1
+                    END AS cycle_start,
+                    CASE WHEN today >= statement_this_month
+                         THEN statement_next_month
+                         ELSE statement_this_month
+                    END AS next_statement_date
+             FROM cycle_days
+         ),
+         loans AS (
+             SELECT DISTINCT ON (source_id)
+                    source_id, outstanding_amount, monthly_emi
+             FROM public.credit_card_loans
+             WHERE user_id = $1 AND active = TRUE
+             ORDER BY source_id, created_at DESC
+         ),
+         cycle_spend AS (
+             SELECT txn.source_id,
+                    SUM(CASE
+                        WHEN txn.direction = 'out' THEN COALESCE(txn.amount, 0)
+                        WHEN txn.direction = 'in' THEN -COALESCE(txn.amount, 0)
+                        ELSE 0
+                    END) AS amount
+             FROM public.transactions AS txn
+             JOIN cycles ON cycles.id = txn.source_id
+             WHERE txn.user_id = $1 AND cycles.cycle_configured
+               AND txn.transaction_date >= cycles.cycle_start
+               AND txn.transaction_date <= cycles.today
+               AND COALESCE(txn.category, '') <> 'transfer'
+               AND NOT COALESCE(txn.is_previous_card_bill, FALSE)
+               AND COALESCE(txn.affects_source_balance, TRUE)
+             GROUP BY txn.source_id
+         )
+         SELECT cycles.id AS source_id, cycles.name AS source_name,
+                ROUND(GREATEST(
+                    LEAST(COALESCE(loans.monthly_emi, 0),
+                          GREATEST(COALESCE(loans.outstanding_amount, 0), 0))
+                    + CASE WHEN cycles.cycle_configured
+                           THEN COALESCE(cycle_spend.amount, 0)
+                           ELSE 0 END,
+                    0
+                ) * 100)::text AS expected_bill_paise,
+                CASE WHEN cycles.cycle_configured
+                     THEN cycles.next_statement_date::text END AS statement_date,
+                CASE WHEN cycles.cycle_configured
+                     THEN (cycles.next_statement_date
+                           + COALESCE(cycles.payment_due_days, 0))::text END AS due_date
+         FROM cycles
+         LEFT JOIN loans ON loans.source_id = cycles.id
+         LEFT JOIN cycle_spend ON cycle_spend.source_id = cycles.id
+         ORDER BY cycles.name, cycles.id",
+    )
+    .bind(user.user_id)
+    .fetch_all(&mut *transaction)
+    .await;
+
+    let mut card_forecasts = Vec::new();
+    if let Ok(rows) = card_forecast_rows {
+        for row in rows {
+            card_forecasts.push(CardForecast {
+                source_id: row
+                    .try_get::<i32, _>("source_id")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?
+                    .to_string(),
+                source_name: row
+                    .try_get("source_name")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                expected_bill_paise: row
+                    .try_get("expected_bill_paise")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                statement_date: row
+                    .try_get("statement_date")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                due_date: row
+                    .try_get("due_date")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            });
+        }
+    } else {
+        tracing::warn!("dashboard credit-card forecasts unavailable");
+    }
+
+    let fixed_commitment_rows = sqlx::query(
+        "WITH clock AS (
+             SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS today
+         ),
+         horizon AS (
+             SELECT today, today + 31 AS cutoff,
+                    date_trunc('month', today)::date AS first_month,
+                    date_trunc('month', today + 31)::date AS last_month
+             FROM clock
+         ),
+         months AS (
+             SELECT generate_series(first_month, last_month, INTERVAL '1 month')::date
+                        AS month_start,
+                    today, cutoff
+             FROM horizon
+         ),
+         dated_fixed AS (
+             SELECT fixed.id, fixed.user_id, fixed.name, fixed.amount,
+                    fixed.kind, fixed.due_day, fixed.expiry_date,
+                    months.month_start, months.today, months.cutoff,
+                    months.month_start
+                       + LEAST(fixed.due_day,
+                           EXTRACT(DAY FROM (months.month_start + INTERVAL '1 month'
+                               - INTERVAL '1 day'))::int) - 1 AS due_date
+             FROM public.fixed_expenses AS fixed
+             CROSS JOIN months
+             WHERE fixed.user_id = $1 AND fixed.active = TRUE
+         )
+         SELECT CASE WHEN fixed.kind = 'investment' THEN 'investment' ELSE 'fixed' END
+                    AS kind,
+                fixed.name,
+                ROUND(fixed.amount * 100)::text AS amount_paise,
+                fixed.due_date::text AS due_date
+         FROM dated_fixed AS fixed
+         LEFT JOIN public.fixed_expense_payments AS payment
+           ON payment.fixed_expense_id = fixed.id
+          AND payment.user_id = fixed.user_id
+          AND payment.due_month = fixed.month_start
+         WHERE payment.id IS NULL AND fixed.due_date <= fixed.cutoff
+           AND fixed.due_date <= fixed.expiry_date
+           AND fixed.today <= fixed.expiry_date
+         ORDER BY fixed.due_date, fixed.name",
+    )
+    .bind(user.user_id)
+    .fetch_all(&mut *transaction)
+    .await;
+
+    let mut upcoming_commitments = Vec::new();
+    if let Ok(rows) = fixed_commitment_rows {
+        for row in rows {
+            upcoming_commitments.push(UpcomingCommitment {
+                kind: row
+                    .try_get("kind")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                name: row
+                    .try_get("name")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                amount_paise: row
+                    .try_get("amount_paise")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                due_date: row
+                    .try_get("due_date")
+                    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            });
+        }
+    } else {
+        tracing::warn!("dashboard fixed commitments unavailable");
+    }
+
+    for forecast in &card_forecasts {
+        if let Some(due_date) = forecast.due_date.as_ref()
+            && due_date >= &local_today
+            && due_date <= &commitment_cutoff
+            && forecast
+                .expected_bill_paise
+                .parse::<i128>()
+                .unwrap_or_default()
+                > 0
+        {
+            upcoming_commitments.push(UpcomingCommitment {
+                kind: "credit_card".to_owned(),
+                name: format!("{} card bill", forecast.source_name),
+                amount_paise: forecast.expected_bill_paise.clone(),
+                due_date: due_date.clone(),
+            });
+        }
+    }
+    upcoming_commitments.sort_by(|left, right| {
+        (&left.due_date, &left.name).cmp(&(&right.due_date, &right.name))
+    });
+
     let recent_rows = sqlx::query(
         "SELECT txn.id, txn.direction, txn.category,
                 txn.expense_category, txn.investment_category,
@@ -327,7 +567,11 @@ pub(super) async fn get_dashboard(
             expense_by_category,
             outgoing_by_category,
             spend_by_source,
+            card_forecasts: card_forecasts.clone(),
+            upcoming_commitments: upcoming_commitments.clone(),
         },
+        card_forecasts,
+        upcoming_commitments,
         recent_transactions,
     }))
 }
