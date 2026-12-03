@@ -45,7 +45,7 @@ Current branch work adds signature and claim validation, a protected identity ro
 
 Migrate accounts, transactions, transfers, budgets, credit cards, dashboard, and net worth one capability at a time. Compare V3 results against V2 before enabling each capability.
 
-The implemented finance slice includes integer-paise amount representation, V2-compatible amount parsing and equal splitting, authenticated source listing/balances, source creation, identifier and credit-card-cycle updates, paginated transaction reads, atomic personal transaction creation, and read-only current-month budget status. Source-balance calculations and budget status run under user-scoped SQLx/RLS context. The net-worth calculation helper remains offline-only. Existing columns/RPC/grants, live RLS behavior, and V2/V3 route parity remain unverified; remaining finance capabilities include transaction update/delete, transfers, credit-card workflows, dashboard, and a protected net-worth route.
+The implemented finance slice includes integer-paise amount representation, V2-compatible amount parsing and equal splitting, authenticated source listing/balances, source creation, identifier and credit-card-cycle updates, paginated transaction reads, atomic personal transaction creation, and current-month budget read/upsert/delete routes. Source-balance calculations, budget status, and budget mutations run under user-scoped SQLx/RLS context. The net-worth calculation helper remains offline-only. Existing columns/RPC/grants, live RLS behavior, and V2/V3 route parity remain unverified; remaining finance capabilities include transaction update/delete, transfers, credit-card workflows, dashboard, and a protected net-worth route.
 
 ## Phase 5 — Social and trip features
 
