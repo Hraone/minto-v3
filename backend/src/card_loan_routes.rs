@@ -380,7 +380,10 @@ mod tests {
     #[test]
     fn formats_amounts_and_trims_names_to_v2_limits() {
         assert_eq!(amount_decimal(12_345), "123.45");
-        assert_eq!(normalized_name(Some("  Credit   card loan ")), "Credit card loan");
+        assert_eq!(
+            normalized_name(Some("  Credit   card loan ")),
+            "Credit card loan"
+        );
         assert_eq!(normalized_name(Some("   ")), "Credit card loan");
         assert_eq!(normalized_name(Some(&"x".repeat(90))).chars().count(), 80);
     }
