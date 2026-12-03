@@ -50,6 +50,12 @@ A SECURITY DEFINER count alone does not prove a vulnerability. It marks code req
 - No migration was applied and no production catalog was queried.
 - Do not replace SECURITY DEFINER RPCs with service-role API writes without a formal security and behavior redesign.
 
+## Protected manual net worth boundary (static V2 review)
+
+The V2 `/net-worth` page uses a separate `SUPABASE_SERVICE_ROLE_KEY` client for `net_worth_security`, manual items, and snapshots. The schema enables RLS but deliberately defines no end-user policies on those protected tables. V2 verifies a separate per-user password and stores a 15-minute unlock expiry in the server-side Flask session; its current browser login alone is not sufficient to read the manual items.
+
+V3 currently has only the authenticated SQLx role and does not configure a service-role client. Do not add authenticated-user policies to these tables or expose a service-role credential to a client to make the route work. A safe port needs a server-only privileged read path, a user-bound short-lived unlock mechanism, compatibility with existing Werkzeug password hashes, secret-manager configuration, and cross-user/expiry checks. The current environment has no staging project or runtime database connector, so the privileged path and live authorization cannot be validated here. The protected manual net-worth route remains intentionally unimplemented pending that security work.
+
 ## Next review targets
 
 1. Read full SQL function bodies and all grants for every privileged RPC.
