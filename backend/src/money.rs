@@ -121,9 +121,7 @@ impl AmountPaise {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        AmountError, AmountPaise, AmountParseError, ParsedAmount, parse_v2_amount,
-    };
+    use super::{AmountError, AmountPaise, AmountParseError, ParsedAmount, parse_v2_amount};
 
     #[test]
     fn validates_positive_amounts_within_the_v2_limit() {
@@ -162,7 +160,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn parses_inputs_with_v2_float_rounding_and_comma_rules() {
         assert_eq!(
@@ -190,8 +187,14 @@ mod tests {
     #[test]
     fn preserves_v2_missing_zero_and_limit_validation_order() {
         assert_eq!(parse_v2_amount(None, false), Ok(ParsedAmount::Missing));
-        assert_eq!(parse_v2_amount(Some("  "), false), Ok(ParsedAmount::Missing));
-        assert_eq!(parse_v2_amount(Some("0"), false), Err(AmountParseError::Zero));
+        assert_eq!(
+            parse_v2_amount(Some("  "), false),
+            Ok(ParsedAmount::Missing)
+        );
+        assert_eq!(
+            parse_v2_amount(Some("0"), false),
+            Err(AmountParseError::Zero)
+        );
         assert_eq!(
             parse_v2_amount(Some("-1"), true),
             Err(AmountParseError::Negative)
