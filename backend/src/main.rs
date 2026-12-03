@@ -13,7 +13,7 @@ pub mod user_transaction;
 use std::time::Duration;
 
 use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
-use axum::routing::{patch, post};
+use axum::routing::patch;
 use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
 use serde::Serialize;
 use sqlx::PgPool;
