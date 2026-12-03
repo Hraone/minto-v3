@@ -125,7 +125,8 @@ fn parse_auth_config(
         }
     }
 
-    let issuer = url\n        .join("auth/v1")
+    let issuer = url
+        .join("auth/v1")
         .map_err(|_| ConfigError("SUPABASE_URL must be a valid HTTPS project URL"))?
         .to_string()
         .trim_end_matches('/')
