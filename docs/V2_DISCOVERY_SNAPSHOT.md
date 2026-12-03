@@ -14,11 +14,22 @@ Static inspection found direct PostgREST table access for profiles, categories, 
 
 The Python code calls named RPCs for atomic personal transaction writes, friend searches/requests/sharing, and trip membership, expense permissions, payables, settlement links, and chat unread counts. Preserve these transaction boundaries and server-side authorization semantics when replacing callers. Never substitute a service-role key for user-scoped requests.
 
-## Selected SQL migration findings
+## SQL files present in the V2 repository
 
-The V2 repository's `minto_v2_migration.sql` contains definitions or alterations touching 11 distinct named tables across 46 table statements, 31 named functions, and 19 named RLS policies. The reviewed migration includes friend-request/friend-pair policies and trip policies for active membership, owners, expenses, shares, splits, and settlements. It also defines SECURITY DEFINER/RPC paths for trip writes and payables.
+A read-only file listing found six SQL files:
 
-These counts cover this migration file only. They are not a full schema inventory: the repository contains other migrations, and live Supabase state may differ. Before any V3 query or migration is enabled, inventory every migration in order and verify deployed definitions, owners, grants, RLS policies, and function bodies through an approved read-only process.
+| File | Static definitions found |
+|---|---|
+| `schema.sql` | 20 distinct table names touched by 96 create/alter statements; 17 RLS policies |
+| `trip_mode_v1_5_migration.sql` | 3 distinct tables touched by 18 create/alter statements; 1 RLS policy |
+| `minto_v2_migration.sql` | 10 distinct tables touched by 45 create/alter statements; 30 functions; 19 RLS policies; 2 triggers; 76 GRANT/REVOKE statements; 30 SECURITY DEFINER mentions |
+| `trip_pending_shares_migration.sql` | 4 functions; 1 trigger; 9 GRANT/REVOKE statements; 4 SECURITY DEFINER mentions |
+| `minto_v2_1_username_availability_migration.sql` | 1 function; 2 GRANT/REVOKE statements; 1 SECURITY DEFINER mention |
+| `atomic_finance_writes_migration.sql` | 5 functions; 9 GRANT/REVOKE statements; 5 SECURITY DEFINER mentions |
+
+These are counts within individual files, not additive counts of deployed objects: table definitions and alterations overlap, and `schema.sql` already includes some features also represented by later migration files. The static filename scan does not establish execution order or which files were applied to the production project. No SQL was run.
+
+The reviewed `minto_v2_migration.sql` defines friend-request/friend-pair and trip RLS policies for active membership, owners, expenses, shares, splits, and settlements. It includes privileged RPC paths for friend operations, trip writes, and payables. The other SQL files also define atomic personal-finance/transfer writes and pending-share synchronization. Full body, owner, grant, and identity-guard review remains incomplete.
 
 ## Financial compatibility constraints
 
@@ -30,4 +41,4 @@ These counts cover this migration file only. They are not a full schema inventor
 
 ## Deferred discovery work
 
-Still required: complete route/request/response and frontend-caller mapping; inspect all migration files in order; inventory deployed columns, constraints, triggers, RLS, grants, function owners and bodies; inspect Auth/passkey and session flows, Storage, Realtime, push notifications and scheduled jobs; and capture performance baselines. No production database was queried for this snapshot.
+Still required: complete route/request/response and frontend-caller mapping; verify migration application order; inventory deployed columns, constraints, triggers, RLS, grants, function owners and bodies; inspect Auth/passkey and session flows, Storage, Realtime, push notifications and scheduled jobs; and capture performance baselines. No production database was queried for this snapshot.
