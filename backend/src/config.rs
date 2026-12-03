@@ -7,12 +7,19 @@ pub(crate) struct AppConfig {
     pub(crate) host: String,
     pub(crate) port: u16,
     pub(crate) database: Option<DatabaseConfig>,
+    pub(crate) auth: Option<AuthConfig>,
 }
 
 pub(crate) struct DatabaseConfig {
     pub(crate) connect_options: PgConnectOptions,
     pub(crate) max_connections: u32,
     pub(crate) acquire_timeout: Duration,
+}
+
+pub(crate) struct AuthConfig {
+    pub(crate) issuer: String,
+    pub(crate) jwks_url: Option<String>,
+    pub(crate) legacy_hs256_secret: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -70,12 +77,70 @@ impl AppConfig {
             _ => None,
         };
 
+        let auth = parse_auth_config(lookup("SUPABASE_URL"), lookup("SUPABASE_JWT_SECRET"))?;
+
         Ok(Self {
             host: host.trim().to_owned(),
             port,
             database,
+            auth,
         })
     }
+}
+
+fn parse_auth_config(
+    supabase_url: Option<String>,
+    legacy_hs256_secret: Option<String>,
+) -> Result<Option<AuthConfig>, ConfigError> {
+    let legacy_hs256_secret = legacy_hs256_secret.filter(|value| !value.trim().is_empty());
+    let Some(supabase_url) = supabase_url.filter(|value| !value.trim().is_empty()) else {
+        if legacy_hs256_secret.is_some() {
+            return Err(ConfigError(
+                "SUPABASE_URL is required when SUPABASE_JWT_SECRET is configured",
+            ));
+        }
+        return Ok(None);
+    };
+
+    let url = Url::parse(&supabase_url)
+        .map_err(|_| ConfigError("SUPABASE_URL must be a valid HTTPS project URL"))?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || !matches!(url.path(), "" | "/")
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(ConfigError(
+            "SUPABASE_URL must be an HTTPS origin without credentials, path, query, or fragment",
+        ));
+    }
+
+    if let Some(secret) = &legacy_hs256_secret
+        && secret.len() < 32
+    {
+        return Err(ConfigError(
+            "SUPABASE_JWT_SECRET must contain at least 32 bytes",
+        ));
+    }
+
+    let issuer = url
+        .join("auth/v1")
+        .map_err(|_| ConfigError("SUPABASE_URL must be a valid HTTPS project URL"))?
+        .to_string()
+        .trim_end_matches('/')
+        .to_owned();
+    let jwks_url = url
+        .join("auth/v1/.well-known/jwks.json")
+        .map_err(|_| ConfigError("SUPABASE_URL must be a valid HTTPS project URL"))?
+        .to_string();
+
+    Ok(Some(AuthConfig {
+        issuer,
+        jwks_url: Some(jwks_url),
+        legacy_hs256_secret,
+    }))
 }
 
 fn parse_bounded_setting(
@@ -150,6 +215,7 @@ mod tests {
         assert_eq!(config.host, "0.0.0.0");
         assert_eq!(config.port, 3000);
         assert!(config.database.is_none());
+        assert!(config.auth.is_none());
     }
 
     #[test]
