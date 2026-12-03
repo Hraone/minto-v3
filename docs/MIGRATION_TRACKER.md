@@ -4,7 +4,7 @@
 
 - Phase 0 — Discovery and audit: In progress; the source-only snapshot records 105 Flask route decorators, a selected migration's tables/functions/RLS policy counts, and key Supabase/RPC/finance constraints. Full route and migration mapping plus runtime-only findings remain open.
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
-- Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
+- Phase 2 — Compatibility baseline: Source-derived fixtures/docs are merged; Rust now executes trip fixture parity and money/source calculation vectors in CI. Runtime journey measurements remain pending.
 - Phase 3 — Authenticated Rust foundation: JWT verification, user-scoped transaction context, JSON auth errors, request-ID tracing, initial OpenAPI contract, offline tests, and CI pass on the current branch; signing configuration, live RLS, and pooled-connection verification remain pending.
 - Phase 4 — Core finance: In progress; integer-paise amount type and V2 equal-split behavior pass CI; amount parsing, API handlers, DB queries, and remaining finance features are pending.
 - Phase 5 — Social and trip features: In progress; pure source-derived trip balance calculations and tests are implemented; routes, persistence, friend/chat/notification behavior, and live authorization checks are pending.
@@ -27,7 +27,8 @@
 - [x] Document observed V2 money validation, rounding, atomic write, and trip split semantics
 - [x] Add CI checks that the compatibility fixture bundles remain well-formed
 - [ ] Capture authenticated request/response results, query counts, and timings for representative journeys
-- [ ] Add executable Rust parity tests as the corresponding V3 calculation modules are implemented
+- [x] Add executable Rust parity tests for implemented trip accounting, amount parsing, equal splits, and source balances
+- [ ] Add route-level parity tests as authenticated V3 handlers are implemented
 
 ## Phase 3 — Authenticated Rust foundation (code complete; runtime verification pending)
 
