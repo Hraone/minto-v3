@@ -281,7 +281,11 @@ pub(super) async fn create_source(
             )
             .bind(user.user_id)
             .bind(&name)
-            .bind(if identifier.is_empty() { None } else { Some(identifier) })
+            .bind(if identifier.is_empty() {
+                None
+            } else {
+                Some(identifier)
+            })
             .bind(identifier_position)
             .bind(decimal_amount(opening))
             .bind(credit_limit.map(decimal_amount))
@@ -384,7 +388,11 @@ pub(super) async fn update_source_identifier(
          SET account_identifier = $1, account_identifier_position = $2 \
          WHERE id = $3 AND user_id = $4 RETURNING id",
     )
-    .bind(if identifier.is_empty() { None } else { Some(identifier) })
+    .bind(if identifier.is_empty() {
+        None
+    } else {
+        Some(identifier)
+    })
     .bind(position)
     .bind(source_id)
     .bind(user.user_id)
