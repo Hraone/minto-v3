@@ -575,16 +575,13 @@ pub(super) async fn get_dashboard(
         }
     }
 
-    let spendable_before_commitments_paise =
-        (total_cash_paise - minimum_reserve_paise).max(0);
+    let spendable_before_commitments_paise = (total_cash_paise - minimum_reserve_paise).max(0);
     let committed_paise = upcoming_commitments
         .iter()
         .map(|item| item.amount_paise.parse::<i128>().unwrap_or_default().max(0))
         .sum::<i128>();
-    let safe_to_spend_paise =
-        (spendable_before_commitments_paise - committed_paise).max(0);
-    let commitment_shortfall_paise =
-        (committed_paise - spendable_before_commitments_paise).max(0);
+    let safe_to_spend_paise = (spendable_before_commitments_paise - committed_paise).max(0);
+    let commitment_shortfall_paise = (committed_paise - spendable_before_commitments_paise).max(0);
 
     let salary_cycle_row = sqlx::query(
         "WITH clock AS (
@@ -639,21 +636,21 @@ pub(super) async fn get_dashboard(
 
     let salary_cycle = match salary_cycle_row {
         Ok(Some(row)) => Some(SalaryCycle {
-            monthly_salary_paise: row
-                .try_get("monthly_salary_paise")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            salary_day: row
-                .try_get("salary_day")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            cycle_start: row
-                .try_get("cycle_start")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            next_salary: row
-                .try_get("next_salary")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            days_to_salary: row
-                .try_get("days_to_salary")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            monthly_salary_paise: row.try_get("monthly_salary_paise").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            salary_day: row.try_get("salary_day").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            cycle_start: row.try_get("cycle_start").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            next_salary: row.try_get("next_salary").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            days_to_salary: row.try_get("days_to_salary").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
         }),
         Ok(None) => None,
         Err(_) => {
