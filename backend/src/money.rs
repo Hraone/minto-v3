@@ -59,7 +59,10 @@ mod tests {
     #[test]
     fn validates_positive_amounts_within_the_v2_limit() {
         assert_eq!(AmountPaise::new(1).expect("one paise").paise(), 1);
-        assert_eq!(AmountPaise::new(10_000_000_000).unwrap().paise(), 10_000_000_000);
+        assert_eq!(
+            AmountPaise::new(10_000_000_000).unwrap().paise(),
+            10_000_000_000
+        );
         assert_eq!(AmountPaise::new(0), Err(AmountError::Zero));
         assert_eq!(
             AmountPaise::new(10_000_000_001),
@@ -75,13 +78,13 @@ mod tests {
 
     #[test]
     fn splits_evenly_and_allocates_remainder_in_participant_order() {
-        let split = AmountPaise::new(1_001)
-            .unwrap()
-            .split_equally(3)
-            .unwrap();
+        let split = AmountPaise::new(1_001).unwrap().split_equally(3).unwrap();
 
         assert_eq!(
-            split.iter().map(|amount| amount.paise()).collect::<Vec<_>>(),
+            split
+                .iter()
+                .map(|amount| amount.paise())
+                .collect::<Vec<_>>(),
             vec![334, 334, 333]
         );
         assert_eq!(
