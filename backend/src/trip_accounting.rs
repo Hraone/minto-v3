@@ -1,0 +1,546 @@
+//! Pure Trip Mode balance calculations over whole paise.
+//!
+//! Monetary input conversion is deliberately outside this module. Callers
+//! should provide amounts that have already been converted to integer paise.
+
+use std::collections::{BTreeMap, HashMap};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TripMember {
+    pub id: String,
+    pub aliases: Vec<String>,
+    pub is_owner: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TripExpense {
+    pub id: String,
+    pub amount_paise: u64,
+    pub payer_member_id: Option<String>,
+    pub paid_by: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShareStatus {
+    Pending,
+    Accepted,
+    Settled,
+    Rejected,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TripShare {
+    pub expense_id: String,
+    pub amount_paise: u64,
+    pub member_id: Option<String>,
+    pub participant_name: Option<String>,
+    pub status: ShareStatus,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettlementStatus {
+    Pending,
+    Paid,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TripSettlement {
+    pub amount_paise: u64,
+    pub from_member_id: Option<String>,
+    pub to_member_id: Option<String>,
+    pub from_person: Option<String>,
+    pub to_person: Option<String>,
+    pub status: SettlementStatus,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LegacySplit {
+    pub expense_id: String,
+    pub share_amount_paise: u64,
+    pub member_id: Option<String>,
+    pub participant_name: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TripBalance {
+    pub paid_paise: u128,
+    pub owed_paise: u128,
+    pub net_paise: i128,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettlementSuggestion {
+    pub from_member_id: String,
+    pub to_member_id: String,
+    pub amount_paise: u128,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TripAccountingError {
+    Overflow,
+}
+
+fn normalized(value: &str) -> String {
+    value.trim().to_lowercase()
+}
+
+fn aliases_for(members: &[TripMember]) -> HashMap<String, String> {
+    let mut aliases = HashMap::new();
+    for member in members {
+        aliases.insert(member.id.clone(), member.id.clone());
+        for alias in &member.aliases {
+            if !alias.trim().is_empty() {
+                aliases.insert(normalized(alias), member.id.clone());
+            }
+        }
+        if member.is_owner {
+            aliases.insert("you".to_owned(), member.id.clone());
+        }
+    }
+    aliases
+}
+
+fn resolve(value: Option<&str>, aliases: &HashMap<String, String>) -> Option<String> {
+    let value = value?;
+    aliases
+        .get(value)
+        .or_else(|| aliases.get(&normalized(value)))
+        .cloned()
+}
+
+fn add_u128(target: &mut u128, amount: u64) -> Result<(), TripAccountingError> {
+    *target = target
+        .checked_add(u128::from(amount))
+        .ok_or(TripAccountingError::Overflow)?;
+    Ok(())
+}
+
+/// Returns paid, owed, and net whole-paise totals keyed by stable trip member ID.
+///
+/// Pending shares are omitted by default. Pending settlements never change a
+/// balance. Legacy name-only splits are used only if an expense has no share
+/// rows at all, matching the V2 fallback behavior.
+pub fn calculate_balances(
+    members: &[TripMember],
+    expenses: &[TripExpense],
+    shares: &[TripShare],
+    settlements: &[TripSettlement],
+    legacy_splits: &[LegacySplit],
+    include_pending: bool,
+) -> Result<BTreeMap<String, TripBalance>, TripAccountingError> {
+    let aliases = aliases_for(members);
+    let mut paid = BTreeMap::<String, u128>::new();
+    let mut owed = BTreeMap::<String, u128>::new();
+    for member in members {
+        paid.entry(member.id.clone()).or_default();
+        owed.entry(member.id.clone()).or_default();
+    }
+
+    for expense in expenses {
+        let payer = expense
+            .payer_member_id
+            .clone()
+            .or_else(|| resolve(expense.paid_by.as_deref(), &aliases));
+        if let Some(payer) = payer
+            && let Some(amount) = paid.get_mut(&payer)
+        {
+            add_u128(amount, expense.amount_paise)?;
+        }
+    }
+
+    let mut expenses_with_shares = std::collections::HashSet::new();
+    for share in shares {
+        expenses_with_shares.insert(share.expense_id.clone());
+        let included = matches!(share.status, ShareStatus::Accepted | ShareStatus::Settled)
+            || (include_pending && share.status == ShareStatus::Pending);
+        if !included {
+            continue;
+        }
+
+        let member_id = share
+            .member_id
+            .clone()
+            .or_else(|| resolve(share.participant_name.as_deref(), &aliases));
+        if let Some(member_id) = member_id
+            && let Some(amount) = owed.get_mut(&member_id)
+        {
+            add_u128(amount, share.amount_paise)?;
+        }
+    }
+
+    for split in legacy_splits {
+        if expenses_with_shares.contains(&split.expense_id) {
+            continue;
+        }
+        let member_id = split
+            .member_id
+            .clone()
+            .or_else(|| resolve(split.participant_name.as_deref(), &aliases));
+        if let Some(member_id) = member_id
+            && let Some(amount) = owed.get_mut(&member_id)
+        {
+            add_u128(amount, split.share_amount_paise)?;
+        }
+    }
+
+    let mut balances = BTreeMap::new();
+    for member in members {
+        let paid_paise = paid.get(&member.id).copied().unwrap_or_default();
+        let owed_paise = owed.get(&member.id).copied().unwrap_or_default();
+        let net_paise = i128::try_from(paid_paise)
+            .and_then(|paid| i128::try_from(owed_paise).map(|owed| paid - owed))
+            .map_err(|_| TripAccountingError::Overflow)?;
+        balances.insert(
+            member.id.clone(),
+            TripBalance {
+                paid_paise,
+                owed_paise,
+                net_paise,
+            },
+        );
+    }
+
+    for settlement in settlements {
+        if settlement.status != SettlementStatus::Paid {
+            continue;
+        }
+        let from = settlement
+            .from_member_id
+            .clone()
+            .or_else(|| resolve(settlement.from_person.as_deref(), &aliases));
+        let to = settlement
+            .to_member_id
+            .clone()
+            .or_else(|| resolve(settlement.to_person.as_deref(), &aliases));
+        let (Some(from), Some(to)) = (from, to) else {
+            continue;
+        };
+        if from == to || !balances.contains_key(&from) || !balances.contains_key(&to) {
+            continue;
+        }
+
+        let amount = i128::from(settlement.amount_paise);
+        let from_balance = balances.get_mut(&from).ok_or(TripAccountingError::Overflow)?;
+        from_balance.net_paise = from_balance
+            .net_paise
+            .checked_add(amount)
+            .ok_or(TripAccountingError::Overflow)?;
+        let to_balance = balances.get_mut(&to).ok_or(TripAccountingError::Overflow)?;
+        to_balance.net_paise = to_balance
+            .net_paise
+            .checked_sub(amount)
+            .ok_or(TripAccountingError::Overflow)?;
+    }
+
+    Ok(balances)
+}
+
+/// Minimizes the number of transfers needed to clear a net balance map.
+pub fn suggested_settlements(
+    net_paise: &BTreeMap<String, i128>,
+) -> Vec<SettlementSuggestion> {
+    let mut creditors: Vec<(String, u128)> = net_paise
+        .iter()
+        .filter(|(_, amount)| **amount > 0)
+        .map(|(member, amount)| {
+            (member.clone(), u128::try_from(*amount).unwrap_or_default())
+        })
+        .collect();
+    let mut debtors: Vec<(String, u128)> = net_paise
+        .iter()
+        .filter(|(_, amount)| **amount < 0)
+        .map(|(member, amount)| {
+            let debt = amount.checked_abs().unwrap_or_default();
+            (member.clone(), u128::try_from(debt).unwrap_or_default())
+        })
+        .collect();
+
+    creditors.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    debtors.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+    let mut suggestions = Vec::new();
+    let (mut creditor_index, mut debtor_index) = (0, 0);
+    while creditor_index < creditors.len() && debtor_index < debtors.len() {
+        let amount = creditors[creditor_index].1.min(debtors[debtor_index].1);
+        suggestions.push(SettlementSuggestion {
+            from_member_id: debtors[debtor_index].0.clone(),
+            to_member_id: creditors[creditor_index].0.clone(),
+            amount_paise: amount,
+        });
+        creditors[creditor_index].1 -= amount;
+        debtors[debtor_index].1 -= amount;
+        if creditors[creditor_index].1 == 0 {
+            creditor_index += 1;
+        }
+        if debtors[debtor_index].1 == 0 {
+            debtor_index += 1;
+        }
+    }
+    suggestions
+}
+
+/// Accepted/settled unpaid shares for a user's trip member rows, in whole paise.
+pub fn payables_for_user(
+    member_ids: &[String],
+    expenses: &[TripExpense],
+    shares: &[TripShare],
+    settlements: &[TripSettlement],
+) -> Result<u128, TripAccountingError> {
+    let member_ids: std::collections::HashSet<&str> =
+        member_ids.iter().map(String::as_str).collect();
+    let payer_by_expense: HashMap<&str, Option<&str>> = expenses
+        .iter()
+        .map(|expense| {
+            (
+                expense.id.as_str(),
+                expense.payer_member_id.as_deref(),
+            )
+        })
+        .collect();
+    let mut owed = HashMap::<String, i128>::new();
+
+    for share in shares {
+        let Some(member_id) = share.member_id.as_deref() else {
+            continue;
+        };
+        if !member_ids.contains(member_id)
+            || !matches!(share.status, ShareStatus::Accepted | ShareStatus::Settled)
+            || payer_by_expense
+                .get(share.expense_id.as_str())
+                .is_some_and(|payer| *payer == Some(member_id))
+        {
+            continue;
+        }
+        let entry = owed.entry(member_id.to_owned()).or_default();
+        *entry = entry
+            .checked_add(i128::from(share.amount_paise))
+            .ok_or(TripAccountingError::Overflow)?;
+    }
+
+    for settlement in settlements {
+        if settlement.status != SettlementStatus::Paid {
+            continue;
+        }
+        let Some(from_member_id) = settlement.from_member_id.as_deref() else {
+            continue;
+        };
+        if !member_ids.contains(from_member_id) {
+            continue;
+        }
+        let entry = owed.entry(from_member_id.to_owned()).or_default();
+        *entry = entry
+            .checked_sub(i128::from(settlement.amount_paise))
+            .ok_or(TripAccountingError::Overflow)?;
+    }
+
+    owed.values().try_fold(0_u128, |total, amount| {
+        let positive = u128::try_from((*amount).max(0)).map_err(|_| TripAccountingError::Overflow)?;
+        total
+            .checked_add(positive)
+            .ok_or(TripAccountingError::Overflow)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        LegacySplit, SettlementStatus, ShareStatus, TripExpense, TripMember, TripSettlement,
+        TripShare, calculate_balances, payables_for_user, suggested_settlements,
+    };
+    use std::collections::BTreeMap;
+
+    fn members() -> Vec<TripMember> {
+        vec![
+            TripMember {
+                id: "owner".into(),
+                aliases: vec!["Alice".into()],
+                is_owner: true,
+            },
+            TripMember {
+                id: "friend".into(),
+                aliases: vec!["Bob".into()],
+                is_owner: false,
+            },
+            TripMember {
+                id: "guest".into(),
+                aliases: vec!["Guest".into()],
+                is_owner: false,
+            },
+        ]
+    }
+
+    #[test]
+    fn pending_shares_are_projected_only_when_requested_and_rejected_are_ignored() {
+        let expenses = vec![TripExpense {
+            id: "e1".into(),
+            amount_paise: 900,
+            payer_member_id: Some("owner".into()),
+            paid_by: None,
+        }];
+        let shares = vec![
+            TripShare {
+                expense_id: "e1".into(),
+                amount_paise: 300,
+                member_id: Some("friend".into()),
+                participant_name: None,
+                status: ShareStatus::Accepted,
+            },
+            TripShare {
+                expense_id: "e1".into(),
+                amount_paise: 300,
+                member_id: Some("guest".into()),
+                participant_name: None,
+                status: ShareStatus::Pending,
+            },
+            TripShare {
+                expense_id: "e1".into(),
+                amount_paise: 300,
+                member_id: Some("owner".into()),
+                participant_name: None,
+                status: ShareStatus::Rejected,
+            },
+        ];
+
+        let settled = calculate_balances(&members(), &expenses, &shares, &[], &[], false).unwrap();
+        assert_eq!(settled["friend"].owed_paise, 300);
+        assert_eq!(settled["guest"].owed_paise, 0);
+        assert_eq!(settled["owner"].owed_paise, 0);
+
+        let projected = calculate_balances(&members(), &expenses, &shares, &[], &[], true).unwrap();
+        assert_eq!(projected["guest"].owed_paise, 300);
+    }
+
+    #[test]
+    fn legacy_splits_apply_only_when_an_expense_has_no_share_rows() {
+        let members = members();
+        let expenses = vec![
+            TripExpense {
+                id: "old".into(),
+                amount_paise: 500,
+                payer_member_id: None,
+                paid_by: Some("you".into()),
+            },
+            TripExpense {
+                id: "new".into(),
+                amount_paise: 500,
+                payer_member_id: None,
+                paid_by: Some("Alice".into()),
+            },
+        ];
+        let shares = vec![TripShare {
+            expense_id: "new".into(),
+            amount_paise: 100,
+            member_id: Some("friend".into()),
+            participant_name: None,
+            status: ShareStatus::Rejected,
+        }];
+        let legacy = vec![
+            LegacySplit {
+                expense_id: "old".into(),
+                share_amount_paise: 200,
+                member_id: None,
+                participant_name: Some("Bob".into()),
+            },
+            LegacySplit {
+                expense_id: "new".into(),
+                share_amount_paise: 400,
+                member_id: Some("guest".into()),
+                participant_name: None,
+            },
+        ];
+
+        let balances = calculate_balances(&members, &expenses, &shares, &[], &legacy, false).unwrap();
+        assert_eq!(balances["friend"].owed_paise, 0);
+        assert_eq!(balances["guest"].owed_paise, 0);
+        assert_eq!(balances["friend"].paid_paise, 0);
+        assert_eq!(balances["owner"].paid_paise, 1_000);
+        assert_eq!(balances["friend"].owed_paise, 200);
+    }
+
+    #[test]
+    fn paid_settlements_change_net_and_pending_settlements_do_not() {
+        let members = members();
+        let shares = vec![TripShare {
+            expense_id: "e1".into(),
+            amount_paise: 700,
+            member_id: Some("friend".into()),
+            participant_name: None,
+            status: ShareStatus::Accepted,
+        }];
+        let pending = TripSettlement {
+            amount_paise: 250,
+            from_member_id: Some("friend".into()),
+            to_member_id: Some("owner".into()),
+            from_person: None,
+            to_person: None,
+            status: SettlementStatus::Pending,
+        };
+        let paid = TripSettlement {
+            status: SettlementStatus::Paid,
+            ..pending.clone()
+        };
+
+        let original = calculate_balances(&members, &[], &shares, &[pending], &[], false).unwrap();
+        assert_eq!(original["friend"].net_paise, -700);
+
+        let after = calculate_balances(&members, &[], &shares, &[paid], &[], false).unwrap();
+        assert_eq!(after["friend"].net_paise, -450);
+        assert_eq!(after["owner"].net_paise, -250);
+    }
+
+    #[test]
+    fn suggestions_preserve_total_and_emit_only_needed_payments() {
+        let net = BTreeMap::from([
+            ("owner".to_owned(), 700),
+            ("friend".to_owned(), -200),
+            ("guest".to_owned(), -500),
+        ]);
+        let suggestions = suggested_settlements(&net);
+
+        assert_eq!(suggestions.len(), 2);
+        assert_eq!(suggestions[0].amount_paise, 500);
+        assert_eq!(suggestions[0].from_member_id, "guest");
+        assert_eq!(suggestions[1].amount_paise, 200);
+        assert_eq!(suggestions[1].from_member_id, "friend");
+    }
+
+    #[test]
+    fn user_payables_exclude_own_expenses_and_subtract_paid_settlements() {
+        let member_ids = vec!["friend".to_owned()];
+        let expenses = vec![TripExpense {
+            id: "e1".into(),
+            amount_paise: 1_000,
+            payer_member_id: Some("friend".into()),
+            paid_by: None,
+        }];
+        let shares = vec![
+            TripShare {
+                expense_id: "e1".into(),
+                amount_paise: 500,
+                member_id: Some("friend".into()),
+                participant_name: None,
+                status: ShareStatus::Accepted,
+            },
+            TripShare {
+                expense_id: "e2".into(),
+                amount_paise: 800,
+                member_id: Some("friend".into()),
+                participant_name: None,
+                status: ShareStatus::Settled,
+            },
+        ];
+        let settlements = vec![TripSettlement {
+            amount_paise: 300,
+            from_member_id: Some("friend".into()),
+            to_member_id: Some("owner".into()),
+            from_person: None,
+            to_person: None,
+            status: SettlementStatus::Paid,
+        }];
+
+        assert_eq!(
+            payables_for_user(&member_ids, &expenses, &shares, &settlements).unwrap(),
+            500
+        );
+    }
+}
