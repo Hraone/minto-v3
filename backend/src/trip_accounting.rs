@@ -251,8 +251,8 @@ pub fn suggested_settlements(net_paise: &[(String, i128)]) -> Vec<SettlementSugg
         .collect();
 
     // `sort_by` is stable, preserving V2's input-map order for tied amounts.
-    creditors.sort_by(|a, b| b.1.cmp(&a.1));
-    debtors.sort_by(|a, b| b.1.cmp(&a.1));
+    creditors.sort_by_key(|entry| std::cmp::Reverse(entry.1));
+    debtors.sort_by_key(|entry| std::cmp::Reverse(entry.1));
 
     let mut suggestions = Vec::new();
     let (mut creditor_index, mut debtor_index) = (0, 0);
