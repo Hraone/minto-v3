@@ -241,12 +241,12 @@ pub fn calculate_balances(
 pub fn suggested_settlements(net_paise: &[(String, i128)]) -> Vec<SettlementSuggestion> {
     let mut creditors: Vec<(String, u128)> = net_paise
         .iter()
-        .filter(|(_, amount)| **amount > 0)
+        .filter(|(_, amount)| *amount > 0)
         .map(|(member, amount)| (member.clone(), *amount as u128))
         .collect();
     let mut debtors: Vec<(String, u128)> = net_paise
         .iter()
-        .filter(|(_, amount)| **amount < 0)
+        .filter(|(_, amount)| *amount < 0)
         .map(|(member, amount)| (member.clone(), amount.unsigned_abs()))
         .collect();
 
