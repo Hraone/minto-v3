@@ -69,15 +69,22 @@ fn percent_text(tenths: i128) -> String {
     format!("{sign}{}.{:01}", absolute / 10, absolute % 10)
 }
 
-fn budget_view(row: &PgRow, spent_by_category: &HashMap<String, i128>) -> Result<BudgetView, sqlx::Error> {
+fn budget_view(
+    row: &PgRow,
+    spent_by_category: &HashMap<String, i128>,
+) -> Result<BudgetView, sqlx::Error> {
     let id = row.try_get("id")?;
     let category: String = row.try_get("category")?;
-    let budget_paise = parse_paise(&row.try_get::<String, _>("budget_paise")?)
-        .map_err(|_| sqlx::Error::ColumnDecode {
+    let budget_paise = parse_paise(&row.try_get::<String, _>("budget_paise")?).map_err(|_| {
+        sqlx::Error::ColumnDecode {
             index: "budget_paise".to_owned(),
             source: Box::new(std::io::Error::other("invalid paise value")),
-        })?;
-    let spent = spent_by_category.get(&category).copied().unwrap_or_default();
+        }
+    })?;
+    let spent = spent_by_category
+        .get(&category)
+        .copied()
+        .unwrap_or_default();
     let percent = rounded_percent_tenths(spent, budget_paise)
         .map(percent_text)
         .ok_or_else(|| sqlx::Error::ColumnDecode {
@@ -189,7 +196,10 @@ mod tests {
     fn rounds_budget_percentages_to_one_decimal_with_half_even_ties() {
         assert_eq!(percent_text(rounded_percent_tenths(1, 80).unwrap()), "1.2");
         assert_eq!(percent_text(rounded_percent_tenths(3, 80).unwrap()), "3.8");
-        assert_eq!(percent_text(rounded_percent_tenths(-3, 80).unwrap()), "-3.8");
+        assert_eq!(
+            percent_text(rounded_percent_tenths(-3, 80).unwrap()),
+            "-3.8"
+        );
         assert_eq!(percent_text(rounded_percent_tenths(3, 0).unwrap()), "0.0");
     }
 }
