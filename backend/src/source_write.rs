@@ -71,11 +71,21 @@ fn account_identifier_is_valid(value: &str) -> bool {
     value.is_empty() || (value.len() == 4 && value.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
-fn optional_integer(value: Option<&str>) -> Option<i32> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .and_then(|value| value.parse::<i32>().ok())
+fn parse_card_cycle(
+    statement_day: Option<&str>,
+    payment_due_days: Option<&str>,
+) -> (Option<i32>, Option<i32>) {
+    let parse = |value: Option<&str>| {
+        value
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::parse::<i32>)
+            .transpose()
+    };
+    match (parse(statement_day), parse(payment_due_days)) {
+        (Ok(statement_day), Ok(payment_due_days)) => (statement_day, payment_due_days),
+        _ => (None, None),
+    }
 }
 
 pub(super) async fn create_source(
@@ -189,8 +199,10 @@ pub(super) async fn create_source(
     };
 
     let (statement_day, payment_due_days) = if source_type == "credit_card" {
-        let day = optional_integer(request.statement_day.as_deref());
-        let due_days = optional_integer(request.payment_due_days.as_deref());
+        let (day, due_days) = parse_card_cycle(
+            request.statement_day.as_deref(),
+            request.payment_due_days.as_deref(),
+        );
         if day.is_some_and(|value| !(1..=31).contains(&value))
             || due_days.is_some_and(|value| !(0..=60).contains(&value))
         {
@@ -309,7 +321,7 @@ pub(super) async fn create_source(
 
 #[cfg(test)]
 mod tests {
-    use super::{account_identifier_is_valid, decimal_amount, normalize_name, optional_integer};
+    use super::{account_identifier_is_valid, decimal_amount, normalize_name, parse_card_cycle};
 
     #[test]
     fn normalizes_name_and_identifier_as_v2_source_creation_does() {
@@ -325,7 +337,7 @@ mod tests {
     fn converts_amounts_to_exact_rupee_text_and_optional_cycle_numbers() {
         assert_eq!(decimal_amount(0), "0.00");
         assert_eq!(decimal_amount(1_234), "12.34");
-        assert_eq!(optional_integer(Some(" 31 ")), Some(31));
-        assert_eq!(optional_integer(Some("bad")), None);
+        assert_eq!(parse_card_cycle(Some(" 31 "), Some("15")), (Some(31), Some(15)));
+        assert_eq!(parse_card_cycle(Some("bad"), Some("15")), (None, None));
     }
 }
