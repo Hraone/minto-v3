@@ -99,7 +99,8 @@
 - [x] Implement and test the V2 float-then-round amount parser in integer paise
 - [x] Document its validation order and rounded-zero edge case
 - [x] Add source-derived all-time savings, cash, and credit-card balance calculations
-- [ ] Wire parsing and source calculations into authenticated finance routes with route-specific zero/default handling
+- [x] Add an authenticated read-only source-balance route using the user-scoped RLS transaction helper; response amounts are precision-safe paise strings
+- [ ] Wire transaction amount parsing and write semantics into authenticated finance routes
 - [ ] Migrate accounts and transaction capability one route at a time
 - [ ] Migrate transfers, budgets, credit cards, and dashboard routes
 - [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
