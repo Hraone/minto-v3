@@ -118,14 +118,14 @@ fn parse_auth_config(
     }
 
     if let Some(secret) = &legacy_hs256_secret {
-        if secret.as_bytes().len() < 32 {
+        if secret.len() < 32 {
             return Err(ConfigError(
                 "SUPABASE_JWT_SECRET must contain at least 32 bytes",
             ));
         }
     }
 
-    let issuer = url.join("auth/v1")
+    let issuer = url\n        .join("auth/v1")
         .map_err(|_| ConfigError("SUPABASE_URL must be a valid HTTPS project URL"))?
         .to_string()
         .trim_end_matches('/')
