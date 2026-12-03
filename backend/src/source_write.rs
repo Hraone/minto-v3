@@ -113,11 +113,7 @@ pub(super) async fn create_source(
         ));
     }
 
-    let identifier = request
-        .account_identifier
-        .as_deref()
-        .unwrap_or("")
-        .trim();
+    let identifier = request.account_identifier.as_deref().unwrap_or("").trim();
     if !account_identifier_is_valid(identifier) {
         return Err(error_response(
             StatusCode::BAD_REQUEST,
@@ -186,14 +182,13 @@ pub(super) async fn create_source(
             .credit_limit
             .as_deref()
             .filter(|value| !value.trim().is_empty());
-        parse_optional_amount(raw, None)
-            .map_err(|_| {
-                error_response(
-                    StatusCode::BAD_REQUEST,
-                    "invalid_source",
-                    "Check the amounts. They must be plain numbers, zero or more.",
-                )
-            })?
+        parse_optional_amount(raw, None).map_err(|_| {
+            error_response(
+                StatusCode::BAD_REQUEST,
+                "invalid_source",
+                "Check the amounts. They must be plain numbers, zero or more.",
+            )
+        })?
     } else {
         None
     };
@@ -337,7 +332,10 @@ mod tests {
     fn converts_amounts_to_exact_rupee_text_and_optional_cycle_numbers() {
         assert_eq!(decimal_amount(0), "0.00");
         assert_eq!(decimal_amount(1_234), "12.34");
-        assert_eq!(parse_card_cycle(Some(" 31 "), Some("15")), (Some(31), Some(15)));
+        assert_eq!(
+            parse_card_cycle(Some(" 31 "), Some("15")),
+            (Some(31), Some(15))
+        );
         assert_eq!(parse_card_cycle(Some("bad"), Some("15")), (None, None));
     }
 }
