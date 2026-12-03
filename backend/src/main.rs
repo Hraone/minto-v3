@@ -3,6 +3,7 @@ mod budget_routes;
 mod card_loan_routes;
 mod card_payment_routes;
 mod config;
+mod dashboard_routes;
 mod database;
 pub mod money;
 pub mod net_worth;
@@ -138,6 +139,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             axum::routing::put(card_loan_routes::save_card_loan)
                 .delete(card_loan_routes::remove_card_loan),
         )
+        .route("/api/v1/dashboard", get(dashboard_routes::get_dashboard))
         .route(
             "/api/v1/budgets",
             get(budget_routes::list_budgets).post(budget_routes::upsert_budget),
