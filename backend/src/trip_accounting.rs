@@ -339,7 +339,6 @@ mod tests {
         LegacySplit, SettlementStatus, ShareStatus, TripExpense, TripMember, TripSettlement,
         TripShare, calculate_balances, payables_for_user, suggested_settlements,
     };
-    use std::collections::BTreeMap;
 
     fn members() -> Vec<TripMember> {
         vec![
@@ -469,7 +468,7 @@ mod tests {
             ..pending.clone()
         };
 
-        let original = calculate_balances(&members, &[], &shares, &[pending], &[], false).unwrap();
+        let original = calculate_balances(&members, &[], &shares, &[pending], &[]).unwrap();
         assert_eq!(original["friend"].net_paise, -700);
 
         let after = calculate_balances(&members, &[], &shares, &[paid], &[]).unwrap();
