@@ -4,6 +4,13 @@ V3 finance calculations use a positive `AmountPaise` value stored as an integer 
 
 Equal splits divide the total paise evenly. Remainder paise are assigned to participants in input order, matching the observed V2 trip split rule. The split always preserves the total.
 
-This is a domain foundation only. It adds no transaction or account handlers and performs no database operations. Amount string parsing remains unresolved: the reviewed V2 helper parses through Python floating point and applies `round(value, 2)`, while the SQL RPC requires at most two decimal places. V3 must not silently treat those as the same rule. Until a product-compatible parser is selected, no HTTP finance route accepts amounts through this type.
+V3 also has an isolated `parse_v2_amount` compatibility helper. It trims input, removes commas, parses to `f64`, rejects invalid/non-finite, negative, raw zero (unless `allow_zero`), and raw values above INR 100,000,000, then rounds to two decimal places before converting to paise. This intentionally preserves V2's binary-float edge behavior and validation order; for example, a positive amount below half a paise can become zero after the pre-round zero check. Missing input is represented separately so each route can apply its V2 default. Callers must still decide whether a zero rounded result is valid for the relevant operation.
 
-Unit tests cover the amount bounds, integer-only formatting, zero-participant rejection, and conservation/order of remainder paise. The implementation is source-derived from the V2 personal-ledger SQL cap and the trip split regression tests. It does not establish runtime parity for V2 input rounding.
+No HTTP finance route or database operation uses this parser yet. Unit tests cover comma handling, float rounding boundaries, missing/zero/negative/non-finite/over-limit values, amount bounds, integer-only formatting, and equal-split remainder conservation. This is source-derived parity, not runtime V2/V3 journey validation.
+
+
+## Source account balances
+
+The `source_accounts` module mirrors V2's all-time balance helper in whole paise. Savings and cash balances are opening balance + incoming flows − outgoing flows and may be negative; they are flagged below minimum only when a positive minimum exists. Credit-card outstanding is opening balance + outgoing flows − incoming flows, floored at zero; limit remaining is floored at zero and absent for a zero/unset limit. Rows with no source, zero amount, or an explicit `affects_source_balance=false` are skipped; missing flags count in the balance as in V2. Source ordering remains the caller's responsibility.
+
+This is an offline calculation module only. A future query must be user-scoped and load active sources and all-time transactions for the authenticated user; this module must not be used with another user's rows. CI tests cover flows, limits, below-minimum behavior, skipped rows, ordering, and overflow. It does not verify SQL/RLS or runtime parity.
