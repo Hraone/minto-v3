@@ -75,3 +75,9 @@ This route uses the existing `user_sources` columns for opening/minimum balances
 ## Transaction deletion
 
 `DELETE /api/v1/transactions/{entry_id}` deletes an authenticated user's transaction. If it belongs to a transfer group, the route deletes all of that user's linked legs together. It removes matching fixed-expense payment rows first when that table exists, then deletes the corresponding `entries` rows so the existing cascade removes transaction rows. All steps run in one user-scoped SQLx transaction; a failed cleanup or partial entry deletion rolls back the operation. Other users' rows are never included. The response returns the deleted IDs and whether the transaction belonged to a linked transfer. This relies on the existing transfer-group column, entry cascade, and optional fixed-expense payment table; deployed schema, grants, and RLS behavior are not live-verified.
+
+## Atomic bank transfers
+
+`POST /api/v1/transfers` accepts a positive V2-compatible `amount`, distinct active savings-source IDs (`from_source_id` and `to_source_id`), optional `notes`, and an optional `submission_key`. It creates an outgoing and incoming `transfer` transaction with the same UUID `transfer_group`. Both legs call the existing `create_minto_personal_transaction` RPC inside one user-scoped SQLx transaction; an error or commit failure rolls back both legs. When supplied, the submission key is suffixed separately for each leg so retries remain idempotent. The route never falls back to separate inserts.
+
+The RPC must already accept the V2 `transfer_group` transaction field and the authenticated database role must retain its grant. Source ownership, active status, and savings type are checked within the RLS transaction and with explicit user filters. Invalid amount/source input returns HTTP 400; missing DB/RPC support fails without a partial transfer. No SQL is executed by this code change, and live schema, RPC, grant, and runtime results remain unverified.
