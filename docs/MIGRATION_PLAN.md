@@ -45,7 +45,7 @@ Current branch work adds signature and claim validation, a protected identity ro
 
 Migrate accounts, transactions, transfers, budgets, credit cards, dashboard, and net worth one capability at a time. Compare V3 results against V2 before enabling each capability.
 
-The first safe domain slice adds integer-paise amount representation and V2-compatible equal splitting. HTTP amount parsing remains undecided because V2 Python float rounding differs at boundary inputs from exact decimal parsing. No finance route or database query has been added yet.
+The safe domain slice adds integer-paise representation, V2-compatible equal splitting and float-then-round input parsing, plus source-account balance calculations over caller-supplied rows. No finance route or database query uses these helpers yet; route-specific defaults and zero handling still need to be wired and compared against V2.
 
 ## Phase 5 — Social and trip features (in progress)
 
