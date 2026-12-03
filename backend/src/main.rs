@@ -48,7 +48,9 @@ async fn trace_request(request: Request<Body>, next: middleware::Next) -> Respon
     let mut response = next.run(request).await;
     let status = response.status();
     if let Ok(value) = HeaderValue::from_str(&request_id.to_string()) {
-        response.headers_mut().insert(HeaderName::from_static("x-request-id"), value);
+        response
+            .headers_mut()
+            .insert(HeaderName::from_static("x-request-id"), value);
     }
     tracing::info!(
         request_id = %request_id,
