@@ -233,7 +233,9 @@ pub(super) async fn create_card_payment(
     .bind(leg_idempotency_key(base_key, out_suffix))
     .fetch_one(&mut *transaction)
     .await
-    .map_err(|_| error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed"))?;
+    .map_err(|_| {
+                error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
+            })?;
 
     let in_entry_id = sqlx::query_scalar::<_, i32>(
         "SELECT public.create_minto_personal_transaction($1, $2, $3, $4)",
