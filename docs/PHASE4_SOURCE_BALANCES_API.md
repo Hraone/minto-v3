@@ -2,7 +2,7 @@
 
 ## Route
 
-`GET /api/v1/sources/balances` requires a valid Supabase bearer token. It returns active sources belonging to the authenticated user, sorted by source name and ID, with all-time balances in integer paise.
+`GET /api/v1/sources` and `GET /api/v1/sources/balances` require a valid Supabase bearer token and return the same payload. The collection route lists active sources belonging to the authenticated user, sorted by source name and ID, with all-time balances and account metadata in integer paise. The balances path remains available for existing clients.
 
 Example:
 
@@ -22,7 +22,7 @@ Example:
 }
 ```
 
-Paise values are decimal strings to preserve precision in clients whose JSON number implementation is limited to JavaScript's safe integer range. Savings and cash balances may be negative. Credit-card outstanding is floored at zero; a configured positive limit produces a remaining limit that is floored at zero. Missing or non-positive limits are returned as null.
+Each source also returns the masked account identifier and its first/last position, opening and minimum balances, credit limit, statement day, payment due days, and billing-cycle enabled flag. Paise fields are decimal strings. These values support the V2 account list/edit flows without returning full account numbers. Paise values are decimal strings to preserve precision in clients whose JSON number implementation is limited to JavaScript's safe integer range. Savings and cash balances may be negative. Credit-card outstanding is floored at zero; a configured positive limit produces a remaining limit that is floored at zero. Missing or non-positive limits are returned as null.
 
 ## Isolation and query behavior
 
