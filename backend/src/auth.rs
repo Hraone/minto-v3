@@ -59,12 +59,11 @@ impl Authenticator {
     }
 
     async fn signing_key(&self, kid: &str) -> Result<Jwk, AuthError> {
-        if let Some(cached) = self.keys.read().await.as_ref() {
-            if cached.fetched_at.elapsed() < JWKS_CACHE_TTL {
-                if let Some(jwk) = cached.set.find(kid) {
-                    return Ok(jwk.clone());
-                }
-            }
+        if let Some(cached) = self.keys.read().await.as_ref()
+            && cached.fetched_at.elapsed() < JWKS_CACHE_TTL
+            && let Some(jwk) = cached.set.find(kid)
+        {
+            return Ok(jwk.clone());
         }
 
         let jwks_url = self.jwks_url.as_ref().ok_or(AuthError)?;
