@@ -141,9 +141,7 @@ pub fn compute_source_balances(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        AccountSource, Direction, SourceKind, SourceTransaction, compute_source_balances,
-    };
+    use super::{AccountSource, Direction, SourceKind, SourceTransaction, compute_source_balances};
 
     fn source(
         id: &str,
