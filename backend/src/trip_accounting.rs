@@ -220,7 +220,9 @@ pub fn calculate_balances(
         }
 
         let amount = i128::from(settlement.amount_paise);
-        let from_balance = balances.get_mut(&from).ok_or(TripAccountingError::Overflow)?;
+        let from_balance = balances
+            .get_mut(&from)
+            .ok_or(TripAccountingError::Overflow)?;
         from_balance.net_paise = from_balance
             .net_paise
             .checked_add(amount)
@@ -236,15 +238,11 @@ pub fn calculate_balances(
 }
 
 /// Minimizes the number of transfers needed to clear a net balance map.
-pub fn suggested_settlements(
-    net_paise: &BTreeMap<String, i128>,
-) -> Vec<SettlementSuggestion> {
+pub fn suggested_settlements(net_paise: &BTreeMap<String, i128>) -> Vec<SettlementSuggestion> {
     let mut creditors: Vec<(String, u128)> = net_paise
         .iter()
         .filter(|(_, amount)| **amount > 0)
-        .map(|(member, amount)| {
-            (member.clone(), u128::try_from(*amount).unwrap_or_default())
-        })
+        .map(|(member, amount)| (member.clone(), u128::try_from(*amount).unwrap_or_default()))
         .collect();
     let mut debtors: Vec<(String, u128)> = net_paise
         .iter()
@@ -290,12 +288,7 @@ pub fn payables_for_user(
         member_ids.iter().map(String::as_str).collect();
     let payer_by_expense: HashMap<&str, Option<&str>> = expenses
         .iter()
-        .map(|expense| {
-            (
-                expense.id.as_str(),
-                expense.payer_member_id.as_deref(),
-            )
-        })
+        .map(|expense| (expense.id.as_str(), expense.payer_member_id.as_deref()))
         .collect();
     let mut owed = HashMap::<String, i128>::new();
 
