@@ -1,4 +1,4 @@
-//! Authenticated read-only category budget status for the current V2 business month.
+//! Authenticated category budget reads and writes for the current V2 business month.
 
 use std::collections::HashMap;
 
@@ -220,7 +220,7 @@ pub(super) async fn upsert_budget(
     let month_start = current_month_start(&mut transaction)
         .await
         .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
-    let budget_paise = sqlx::query_scalar::<_, i32>(
+    let budget_id = sqlx::query_scalar::<_, i32>(
         "INSERT INTO public.category_budgets \\
          (user_id, month_start, category, amount, updated_at) \\
          VALUES ($1, $2::date, $3, $4::numeric, now()) \\
@@ -242,7 +242,7 @@ pub(super) async fn upsert_budget(
 
     Ok(Json(UpsertBudgetResponse {
         ok: true,
-        id: budget_paise,
+        id: budget_id,
         category: category.to_owned(),
         budget_paise: amount_paise.to_string(),
     }))
@@ -362,7 +362,27 @@ pub(super) async fn list_budgets(
 
 #[cfg(test)]
 mod tests {
-    use super::{percent_text, rounded_percent_tenths};
+    use super::{fixed_expense_category, percent_text, rounded_percent_tenths};
+
+    #[test]
+    fn accepts_only_v2_fixed_expense_categories() {
+        for category in [
+            "food",
+            "travel",
+            "bills",
+            "shopping",
+            "health",
+            "insurance",
+            "entertainment",
+            "groceries",
+            "rent",
+            "other",
+        ] {
+            assert!(fixed_expense_category(category));
+        }
+        assert!(!fixed_expense_category("fuel"));
+        assert!(!fixed_expense_category("crypto"));
+    }
 
     #[test]
     fn rounds_budget_percentages_to_one_decimal_with_half_even_ties() {
