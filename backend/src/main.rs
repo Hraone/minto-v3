@@ -5,6 +5,7 @@ pub mod money;
 pub mod net_worth;
 pub mod source_accounts;
 mod source_routes;
+mod transaction_routes;
 pub mod user_transaction;
 
 use std::time::Duration;
@@ -95,6 +96,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(
             "/api/v1/sources/balances",
             get(source_routes::source_balances),
+        )
+        .route(
+            "/api/v1/transactions",
+            get(transaction_routes::list_transactions),
         )
         .route_layer(middleware::from_fn_with_state(
             authenticator.clone(),
