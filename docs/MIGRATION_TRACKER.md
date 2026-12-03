@@ -43,12 +43,13 @@
 ## Phase 5 — Social and trip features (in progress)
 
 - [x] Implement pure trip balance calculations for paid/owed/net paise
-- [x] Preserve pending/rejected share, legacy split, and paid settlement rules
+- [x] Match V2 pending/accepted/settled and rejected share behavior, legacy split fallback, and paid settlement rules
 - [x] Add settlement suggestions and user payable calculation
 - [x] Add offline source-derived calculation tests and compatibility notes
 - [ ] Add trip HTTP routes and SQLx/RLS persistence after Phase 3 runtime verification
 - [ ] Migrate friends, chat, and notifications
-- [ ] Complete casefold and tie-order parity review
+- [x] Preserve V2 stable input order when suggested settlements have tied amounts
+- [ ] Complete Unicode casefold parity for legacy aliases
 
 ## Repository foundation
 
