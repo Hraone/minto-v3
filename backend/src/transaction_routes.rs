@@ -58,7 +58,7 @@ fn page_count(total_count: i64) -> i64 {
     if total_count <= 0 {
         1
     } else {
-        total_count / PAGE_SIZE + i64::from(total_count % PAGE_SIZE != 0)
+        total_count / PAGE_SIZE + if total_count % PAGE_SIZE == 0 { 0 } else { 1 }
     }
 }
 
