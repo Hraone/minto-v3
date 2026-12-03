@@ -1,7 +1,7 @@
 pub mod auth;
-pub mod money;
 mod config;
 mod database;
+pub mod money;
 pub mod user_transaction;
 
 use std::time::Duration;
