@@ -6,6 +6,7 @@ use axum::{
     http::StatusCode,
 };
 use serde::Serialize;
+use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{AppState, auth::AuthenticatedUser, user_transaction::begin_user_transaction};
@@ -80,6 +81,111 @@ pub(super) async fn delete_transaction(
         Vec::new()
     };
     let ids_to_delete = deletion_ids(entry_id, transfer_group, paired_ids);
+
+    if let Some(group) = transfer_group {
+        let has_card_loan_payments = sqlx::query_scalar::<_, bool>(
+            "SELECT to_regclass('public.credit_card_loan_payments') IS NOT NULL",
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+
+        if has_card_loan_payments {
+            let payments = sqlx::query(
+                "SELECT loan_id, amount::text AS amount
+                 FROM public.credit_card_loan_payments
+                 WHERE user_id = $1 AND transfer_group = $2
+                 FOR UPDATE",
+            )
+            .bind(user.user_id)
+            .bind(group)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?;
+
+            if !payments.is_empty() {
+                let has_fixed_expense_loan_link = sqlx::query_scalar::<_, bool>(
+                    "SELECT EXISTS (
+                         SELECT 1 FROM information_schema.columns
+                         WHERE table_schema = 'public' AND table_name = 'fixed_expenses'
+                           AND column_name = 'loan_id'
+                     )",
+                )
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?;
+
+                for payment in &payments {
+                    let loan_id = payment.try_get::<i64, _>("loan_id").map_err(|_| {
+                        error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                    })?;
+                    let amount = payment.try_get::<String, _>("amount").map_err(|_| {
+                        error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                    })?;
+                    let restored_id = sqlx::query_scalar::<_, i64>(
+                        "UPDATE public.credit_card_loans
+                         SET outstanding_amount = LEAST(original_amount, outstanding_amount + $3::numeric),
+                             active = CASE WHEN outstanding_amount = 0 THEN TRUE ELSE active END,
+                             updated_at = now()
+                         WHERE id = $1 AND user_id = $2
+                         RETURNING id",
+                    )
+                    .bind(loan_id)
+                    .bind(user.user_id)
+                    .bind(amount)
+                    .fetch_optional(&mut *transaction)
+                    .await
+                    .map_err(|_| {
+                        error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                    })?;
+                    if restored_id.is_none() {
+                        return Err(error_response(
+                            StatusCode::SERVICE_UNAVAILABLE,
+                            "database_unavailable",
+                        ));
+                    }
+
+                    if has_fixed_expense_loan_link {
+                        sqlx::query(
+                            "UPDATE public.fixed_expenses AS expense
+                             SET active = loan.active AND loan.outstanding_amount > 0
+                                 AND (loan.end_date IS NULL OR
+                                      (now() AT TIME ZONE 'Asia/Kolkata')::date <= loan.end_date)
+                             FROM public.credit_card_loans AS loan
+                             WHERE expense.user_id = $1 AND expense.loan_id = loan.id
+                               AND loan.id = $2 AND loan.user_id = $1",
+                        )
+                        .bind(user.user_id)
+                        .bind(loan_id)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(|_| {
+                            error_response(
+                                StatusCode::SERVICE_UNAVAILABLE,
+                                "database_unavailable",
+                            )
+                        })?;
+                    }
+                }
+
+                sqlx::query(
+                    "DELETE FROM public.credit_card_loan_payments
+                     WHERE user_id = $1 AND transfer_group = $2",
+                )
+                .bind(user.user_id)
+                .bind(group)
+                .execute(&mut *transaction)
+                .await
+                .map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?;
+            }
+        }
+    }
 
     let has_fixed_expense_payments = sqlx::query_scalar::<_, bool>(
         "SELECT to_regclass('public.fixed_expense_payments') IS NOT NULL",
