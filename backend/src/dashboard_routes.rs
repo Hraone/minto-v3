@@ -49,6 +49,38 @@ struct UpcomingCommitment {
 }
 
 #[derive(Serialize)]
+struct AccountMinimumShortfall {
+    source_id: String,
+    source_name: String,
+    balance_paise: String,
+    minimum_balance_paise: String,
+    shortfall_paise: String,
+}
+
+#[derive(Serialize)]
+struct SalaryCycle {
+    monthly_salary_paise: String,
+    salary_day: i32,
+    cycle_start: String,
+    next_salary: String,
+    days_to_salary: i32,
+}
+
+#[derive(Serialize)]
+struct SafeToSpend {
+    total_cash_paise: String,
+    minimum_reserve_paise: String,
+    spendable_before_commitments_paise: String,
+    committed_paise: String,
+    safe_to_spend_paise: String,
+    commitment_shortfall_paise: String,
+    minimum_balance_shortfall_paise: String,
+    minimum_balance_accounts: Vec<AccountMinimumShortfall>,
+    salary_cycle: Option<SalaryCycle>,
+    safe_to_spend_after_salary_paise: Option<String>,
+}
+
+#[derive(Serialize)]
 struct RecentTransaction {
     id: i32,
     direction: String,
@@ -81,6 +113,7 @@ pub(super) struct DashboardResponse {
     flow: DashboardFlow,
     card_forecasts: Vec<CardForecast>,
     upcoming_commitments: Vec<UpcomingCommitment>,
+    safe_to_spend: SafeToSpend,
     recent_transactions: Vec<RecentTransaction>,
 }
 
@@ -482,6 +515,174 @@ pub(super) async fn get_dashboard(
     upcoming_commitments
         .sort_by(|left, right| (&left.due_date, &left.name).cmp(&(&right.due_date, &right.name)));
 
+    let cash_balance_rows = sqlx::query(
+        "SELECT source.id AS source_id, source.name AS source_name,
+                ROUND((COALESCE(source.opening_balance, 0)
+                    + COALESCE(SUM(CASE
+                        WHEN txn.direction = 'in' THEN COALESCE(txn.amount, 0)
+                        WHEN txn.direction = 'out' THEN -COALESCE(txn.amount, 0)
+                        ELSE 0
+                    END), 0)) * 100)::text AS balance_paise,
+                ROUND(GREATEST(COALESCE(source.minimum_balance, 0), 0) * 100)::text
+                    AS minimum_balance_paise
+         FROM public.user_sources AS source
+         LEFT JOIN public.transactions AS txn
+           ON txn.source_id = source.id
+          AND txn.user_id = source.user_id
+          AND COALESCE(txn.affects_source_balance, TRUE)
+         WHERE source.user_id = $1 AND source.active = TRUE
+           AND source.source_type IN ('savings', 'cash')
+         GROUP BY source.id, source.name, source.opening_balance, source.minimum_balance
+         ORDER BY source.name, source.id",
+    )
+    .bind(user.user_id)
+    .fetch_all(&mut *transaction)
+    .await
+    .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+
+    let mut total_cash_paise = 0_i128;
+    let mut minimum_reserve_paise = 0_i128;
+    let mut minimum_balance_accounts = Vec::new();
+    let mut minimum_balance_shortfall_paise = 0_i128;
+    for row in cash_balance_rows {
+        let source_id = row
+            .try_get::<i32, _>("source_id")
+            .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+        let source_name: String = row
+            .try_get("source_name")
+            .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+        let balance_paise: String = row
+            .try_get("balance_paise")
+            .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+        let minimum_paise: String = row
+            .try_get("minimum_balance_paise")
+            .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+        let balance_value = balance_paise.parse::<i128>().unwrap_or_default();
+        let minimum_value = minimum_paise.parse::<i128>().unwrap_or_default().max(0);
+        let shortfall = (minimum_value - balance_value).max(0);
+
+        total_cash_paise += balance_value;
+        minimum_reserve_paise += minimum_value;
+        if shortfall > 0 {
+            minimum_balance_shortfall_paise += shortfall;
+            minimum_balance_accounts.push(AccountMinimumShortfall {
+                source_id: source_id.to_string(),
+                source_name,
+                balance_paise,
+                minimum_balance_paise: minimum_value.to_string(),
+                shortfall_paise: shortfall.to_string(),
+            });
+        }
+    }
+
+    let spendable_before_commitments_paise =
+        (total_cash_paise - minimum_reserve_paise).max(0);
+    let committed_paise = upcoming_commitments
+        .iter()
+        .map(|item| item.amount_paise.parse::<i128>().unwrap_or_default().max(0))
+        .sum::<i128>();
+    let safe_to_spend_paise =
+        (spendable_before_commitments_paise - committed_paise).max(0);
+    let commitment_shortfall_paise =
+        (committed_paise - spendable_before_commitments_paise).max(0);
+
+    let salary_cycle_row = sqlx::query(
+        "WITH clock AS (
+             SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS today
+         ),
+         salary AS (
+             SELECT ROUND(income.amount * 100)::text AS monthly_salary_paise,
+                    income.due_day AS salary_day,
+                    clock.today,
+                    date_trunc('month', clock.today)::date AS month_start
+             FROM public.fixed_incomes AS income
+             CROSS JOIN clock
+             WHERE income.user_id = $1 AND income.active = TRUE
+               AND income.is_salary = TRUE
+             ORDER BY income.created_at DESC
+             LIMIT 1
+         ),
+         salary_dates AS (
+             SELECT salary.*,
+                    month_start
+                       + LEAST(salary_day,
+                           EXTRACT(DAY FROM (month_start + INTERVAL '1 month'
+                               - INTERVAL '1 day'))::int) - 1 AS current_salary_date,
+                    (month_start - INTERVAL '1 month')::date
+                       + LEAST(salary_day,
+                           EXTRACT(DAY FROM (month_start - 1))::int) - 1
+                        AS previous_salary_date,
+                    (month_start + INTERVAL '1 month')::date
+                       + LEAST(salary_day,
+                           EXTRACT(DAY FROM (month_start + INTERVAL '2 months'
+                               - INTERVAL '1 day'))::int) - 1 AS next_salary_date
+             FROM salary
+         )
+         SELECT monthly_salary_paise, salary_day,
+                CASE WHEN today >= current_salary_date
+                     THEN current_salary_date
+                     ELSE previous_salary_date END::text AS cycle_start,
+                CASE WHEN today >= current_salary_date
+                     THEN next_salary_date
+                     ELSE current_salary_date END::text AS next_salary,
+                GREATEST(
+                    (CASE WHEN today >= current_salary_date
+                          THEN next_salary_date
+                          ELSE current_salary_date END - today),
+                    0
+                )::int AS days_to_salary
+         FROM salary_dates",
+    )
+    .bind(user.user_id)
+    .fetch_optional(&mut *transaction)
+    .await;
+
+    let salary_cycle = match salary_cycle_row {
+        Ok(Some(row)) => Some(SalaryCycle {
+            monthly_salary_paise: row
+                .try_get("monthly_salary_paise")
+                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            salary_day: row
+                .try_get("salary_day")
+                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            cycle_start: row
+                .try_get("cycle_start")
+                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            next_salary: row
+                .try_get("next_salary")
+                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            days_to_salary: row
+                .try_get("days_to_salary")
+                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+        }),
+        Ok(None) => None,
+        Err(_) => {
+            tracing::warn!("dashboard salary-cycle data unavailable");
+            None
+        }
+    };
+    let safe_to_spend_after_salary_paise = salary_cycle.as_ref().map(|salary| {
+        safe_to_spend_paise
+            + salary
+                .monthly_salary_paise
+                .parse::<i128>()
+                .unwrap_or_default()
+    });
+
+    let safe_to_spend = SafeToSpend {
+        total_cash_paise: total_cash_paise.to_string(),
+        minimum_reserve_paise: minimum_reserve_paise.to_string(),
+        spendable_before_commitments_paise: spendable_before_commitments_paise.to_string(),
+        committed_paise: committed_paise.to_string(),
+        safe_to_spend_paise: safe_to_spend_paise.to_string(),
+        commitment_shortfall_paise: commitment_shortfall_paise.to_string(),
+        minimum_balance_shortfall_paise: minimum_balance_shortfall_paise.to_string(),
+        minimum_balance_accounts,
+        salary_cycle,
+        safe_to_spend_after_salary_paise: safe_to_spend_after_salary_paise
+            .map(|amount| amount.to_string()),
+    };
+
     let recent_rows = sqlx::query(
         "SELECT txn.id, txn.direction, txn.category,
                 txn.expense_category, txn.investment_category,
@@ -568,6 +769,7 @@ pub(super) async fn get_dashboard(
         },
         card_forecasts,
         upcoming_commitments,
+        safe_to_spend,
         recent_transactions,
     }))
 }
