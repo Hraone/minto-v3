@@ -42,3 +42,12 @@ Offline tests cover source-type recognition and precision-safe response conversi
 Each transaction includes its ID, direction, category, optional expense category, optional description, transaction date, creation time, and optional source name/type. `amount_paise` is a decimal string or null. The route applies the same transaction-local JWT claims, authenticated database role, and explicit user filter as the source-balance route. It uses a left join constrained to the transaction owner's source so missing/inactive source records do not remove the transaction or expose another user's source.
 
 Offline tests cover pagination defaults, empty results, rounding up, and out-of-range clamping. No live database was accessed.
+
+
+## Atomic transaction creation
+
+`POST /api/v1/transactions` accepts JSON fields `amount`, `direction`, `category`, `source_type_filter`, `source_id`, plus optional category, counterparty, notes, date, and submission key fields. It mirrors V2's amount and business-input checks, verifies the active source and custom category under the authenticated user's RLS context, then calls the existing `public.create_minto_personal_transaction(uuid, text, jsonb, text)` RPC in the same user-scoped transaction. The RPC provides the atomic entry/transaction pair and idempotency behavior. The handler does not fall back to separate inserts.
+
+This write route requires that the existing V2 atomic-write migration has already been applied in the shared project and that its `authenticated` grant works with the configured connection role. The code does not execute DDL or install the function. If the RPC is missing or unavailable, the route returns a generic failure and creates no partial entry. Live schema state and grants have not been verified.
+
+The success response contains `ok`, `message`, and `entry_id`. Validation errors use HTTP 400; database unavailability uses HTTP 503; atomic write failure uses HTTP 500. Offline tests cover V2 fixed-category choices, date normalization, and exact rupee decimal conversion. They do not exercise the production RPC.
