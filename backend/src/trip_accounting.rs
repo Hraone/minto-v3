@@ -5,6 +5,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use icu_casemap::CaseMapper;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TripMember {
     pub id: String,
@@ -81,7 +83,7 @@ pub enum TripAccountingError {
 }
 
 fn normalized(value: &str) -> String {
-    value.trim().to_lowercase()
+    CaseMapper::new().fold_string(value.trim()).into_owned()
 }
 
 fn aliases_for(members: &[TripMember]) -> HashMap<String, String> {
@@ -396,6 +398,22 @@ mod tests {
         assert_eq!(balances["friend"].owed_paise, 300);
         assert_eq!(balances["guest"].owed_paise, 300);
         assert_eq!(balances["owner"].owed_paise, 0);
+    }
+
+    #[test]
+    fn legacy_aliases_use_full_unicode_case_folding() {
+        let mut members = members();
+        members[1].aliases = vec!["Straße".into()];
+        let shares = vec![TripShare {
+            expense_id: "e1".into(),
+            amount_paise: 125,
+            member_id: None,
+            participant_name: Some("STRASSE".into()),
+            status: ShareStatus::Pending,
+        }];
+
+        let balances = calculate_balances(&members, &[], &shares, &[], &[]).unwrap();
+        assert_eq!(balances["friend"].owed_paise, 125);
     }
 
     #[test]
