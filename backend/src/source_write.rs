@@ -262,10 +262,10 @@ pub(super) async fn create_source(
             .bind(user.user_id)
             .bind(&name)
             .bind(if identifier.is_empty() {
-        None
-    } else {
-        Some(identifier)
-    })
+                None
+            } else {
+                Some(identifier)
+            })
             .bind(identifier_position)
             .bind(decimal_amount(opening))
             .fetch_one(&mut *transaction)
@@ -438,9 +438,123 @@ pub(super) async fn update_source_identifier(
     }))
 }
 
+#[derive(Deserialize)]
+pub(super) struct UpdateCardCycleRequest {
+    statement_day: Option<i32>,
+    payment_due_days: Option<i32>,
+}
+
+#[derive(Serialize)]
+pub(super) struct UpdateCardCycleResponse {
+    id: i32,
+    updated: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CardCycleInputError {
+    MissingOrInvalid,
+    OutOfRange,
+}
+
+fn validate_card_cycle_values(
+    statement_day: Option<i32>,
+    payment_due_days: Option<i32>,
+) -> Result<(i32, i32), CardCycleInputError> {
+    let (Some(statement_day), Some(payment_due_days)) = (statement_day, payment_due_days) else {
+        return Err(CardCycleInputError::MissingOrInvalid);
+    };
+    if !(1..=31).contains(&statement_day) || !(0..=60).contains(&payment_due_days) {
+        return Err(CardCycleInputError::OutOfRange);
+    }
+    Ok((statement_day, payment_due_days))
+}
+
+pub(super) async fn update_card_cycle(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(source_id): Path<i32>,
+    Json(request): Json<UpdateCardCycleRequest>,
+) -> Result<Json<UpdateCardCycleResponse>, (StatusCode, Json<ApiError>)> {
+    let (statement_day, payment_due_days) =
+        validate_card_cycle_values(request.statement_day, request.payment_due_days).map_err(
+            |error| {
+                let message = match error {
+                    CardCycleInputError::MissingOrInvalid => {
+                        "Enter a valid statement day and days until payment."
+                    }
+                    CardCycleInputError::OutOfRange => {
+                        "Statement day must be 1–31 and payment due days must be 0–60."
+                    }
+                };
+                error_response(StatusCode::BAD_REQUEST, "invalid_card_cycle", message)
+            },
+        )?;
+
+    let Some(pool) = state.database.as_ref() else {
+        return Err(error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "database_unavailable",
+            "Account sources are temporarily unavailable.",
+        ));
+    };
+    let mut transaction = begin_user_transaction(pool, &user).await.map_err(|_| {
+        error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "database_unavailable",
+            "Account sources are temporarily unavailable.",
+        )
+    })?;
+
+    let update = sqlx::query_scalar::<_, i32>(
+        "UPDATE public.user_sources \\
+         SET statement_day = $1, payment_due_days = $2, billing_cycle_enabled = TRUE \\
+         WHERE id = $3 AND user_id = $4 AND source_type = 'credit_card' RETURNING id",
+    )
+    .bind(statement_day)
+    .bind(payment_due_days)
+    .bind(source_id)
+    .bind(user.user_id)
+    .fetch_optional(&mut *transaction)
+    .await;
+
+    let updated_id = match update {
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            return Err(error_response(
+                StatusCode::NOT_FOUND,
+                "source_not_found",
+                "That credit-card account could not be found.",
+            ));
+        }
+        Err(_) => {
+            return Err(error_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "database_unavailable",
+                "Account sources are temporarily unavailable.",
+            ));
+        }
+    };
+
+    transaction.commit().await.map_err(|_| {
+        error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "database_unavailable",
+            "Account sources are temporarily unavailable.",
+        )
+    })?;
+
+    Ok(Json(UpdateCardCycleResponse {
+        id: updated_id,
+        updated: true,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{account_identifier_is_valid, decimal_amount, normalize_name, parse_card_cycle};
+    use super::{
+        CardCycleInputError, account_identifier_is_valid, decimal_amount, normalize_name,
+        parse_card_cycle, validate_card_cycle_values,
+    };
 
     #[test]
     fn normalizes_name_and_identifier_as_v2_source_creation_does() {
@@ -461,5 +575,25 @@ mod tests {
             (Some(31), Some(15))
         );
         assert_eq!(parse_card_cycle(Some("bad"), Some("15")), (None, None));
+    }
+
+    #[test]
+    fn card_cycle_updates_require_both_values_and_enforce_v2_ranges() {
+        assert_eq!(
+            validate_card_cycle_values(Some(31), Some(60)),
+            Ok((31, 60))
+        );
+        assert_eq!(
+            validate_card_cycle_values(None, Some(20)),
+            Err(CardCycleInputError::MissingOrInvalid)
+        );
+        assert_eq!(
+            validate_card_cycle_values(Some(0), Some(20)),
+            Err(CardCycleInputError::OutOfRange)
+        );
+        assert_eq!(
+            validate_card_cycle_values(Some(10), Some(61)),
+            Err(CardCycleInputError::OutOfRange)
+        );
     }
 }
