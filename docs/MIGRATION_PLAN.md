@@ -10,7 +10,7 @@ Keep Minto V2 running and unchanged while V3 is developed and validated against 
 - Trace Supabase Auth, sessions, admin roles, Storage, Realtime, notifications, scheduled jobs, and external integrations.
 - Document business rules and edge cases for financial and social features.
 - Capture repeatable V2 behavior and performance baselines.
-- Record which findings are source-only and which have been verified against staging.
+- Record which findings are source-only and which have been verified against the selected database.
 
 ## Phase 1 — Shared database coexistence foundation
 
@@ -18,7 +18,7 @@ Keep Minto V2 running and unchanged while V3 is developed and validated against 
 - Add fail-fast environment validation, a lazy SQLx PostgreSQL pool, and separate liveness and database-readiness endpoints.
 - Specify the verified Supabase JWT claims, transaction-local PostgreSQL context, allowlisted authenticated role, and RLS requirements for future SQLx requests.
 - Establish additive-only, versioned migration conventions and V2 compatibility safeguards.
-- Add offline configuration/readiness tests and document the staging verification still required.
+- Add offline configuration/readiness tests and document the production runtime verification that remains; no staging project exists.
 - Keep schema migrations and feature data operations out of the foundation. Any production connectivity/RLS verification must use only the two designated test accounts, allowlisted test actions, no schema changes, and exact-ID cleanup.
 
 Phase 1 code exit criteria are met: offline checks passed in CI, V2 is untouched, /health works without a database, and /ready reports ready only after SELECT 1. Database/RLS verification remains open. The user has chosen two dedicated accounts in the production Supabase project for that verification; no connection has been made and no schema changes are authorized.
