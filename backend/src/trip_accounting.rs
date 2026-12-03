@@ -449,7 +449,8 @@ mod tests {
             },
         ];
 
-        let balances = calculate_balances(&members, &expenses, &shares, &[], &legacy, false).unwrap();
+        let balances =
+            calculate_balances(&members, &expenses, &shares, &[], &legacy, false).unwrap();
         assert_eq!(balances["guest"].owed_paise, 0);
         assert_eq!(balances["friend"].paid_paise, 0);
         assert_eq!(balances["owner"].paid_paise, 1_000);
