@@ -117,16 +117,15 @@ fn add_u128(target: &mut u128, amount: u64) -> Result<(), TripAccountingError> {
 
 /// Returns paid, owed, and net whole-paise totals keyed by stable trip member ID.
 ///
-/// Pending shares are omitted by default. Pending settlements never change a
-/// balance. Legacy name-only splits are used only if an expense has no share
-/// rows at all, matching the V2 fallback behavior.
+/// Pending, accepted, and settled shares count as owed; rejected shares do
+/// not. Pending settlements never change a balance. Legacy name-only splits
+/// are used only if an expense has no share rows at all, matching V2.
 pub fn calculate_balances(
     members: &[TripMember],
     expenses: &[TripExpense],
     shares: &[TripShare],
     settlements: &[TripSettlement],
     legacy_splits: &[LegacySplit],
-    include_pending: bool,
 ) -> Result<BTreeMap<String, TripBalance>, TripAccountingError> {
     let aliases = aliases_for(members);
     let mut paid = BTreeMap::<String, u128>::new();
@@ -151,9 +150,10 @@ pub fn calculate_balances(
     let mut expenses_with_shares = std::collections::HashSet::new();
     for share in shares {
         expenses_with_shares.insert(share.expense_id.clone());
-        let included = matches!(share.status, ShareStatus::Accepted | ShareStatus::Settled)
-            || (include_pending && share.status == ShareStatus::Pending);
-        if !included {
+        if !matches!(
+            share.status,
+            ShareStatus::Pending | ShareStatus::Accepted | ShareStatus::Settled
+        ) {
             continue;
         }
 
@@ -238,23 +238,21 @@ pub fn calculate_balances(
 }
 
 /// Minimizes the number of transfers needed to clear a net balance map.
-pub fn suggested_settlements(net_paise: &BTreeMap<String, i128>) -> Vec<SettlementSuggestion> {
+pub fn suggested_settlements(net_paise: &[(String, i128)]) -> Vec<SettlementSuggestion> {
     let mut creditors: Vec<(String, u128)> = net_paise
         .iter()
         .filter(|(_, amount)| **amount > 0)
-        .map(|(member, amount)| (member.clone(), u128::try_from(*amount).unwrap_or_default()))
+        .map(|(member, amount)| (member.clone(), *amount as u128))
         .collect();
     let mut debtors: Vec<(String, u128)> = net_paise
         .iter()
         .filter(|(_, amount)| **amount < 0)
-        .map(|(member, amount)| {
-            let debt = amount.checked_abs().unwrap_or_default();
-            (member.clone(), u128::try_from(debt).unwrap_or_default())
-        })
+        .map(|(member, amount)| (member.clone(), amount.unsigned_abs()))
         .collect();
 
-    creditors.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    debtors.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    // `sort_by` is stable, preserving V2's input-map order for tied amounts.
+    creditors.sort_by(|a, b| b.1.cmp(&a.1));
+    debtors.sort_by(|a, b| b.1.cmp(&a.1));
 
     let mut suggestions = Vec::new();
     let (mut creditor_index, mut debtor_index) = (0, 0);
@@ -364,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn pending_shares_are_projected_only_when_requested_and_rejected_are_ignored() {
+    fn pending_shares_count_by_default_and_rejected_shares_are_ignored() {
         let expenses = vec![TripExpense {
             id: "e1".into(),
             amount_paise: 900,
@@ -395,13 +393,10 @@ mod tests {
             },
         ];
 
-        let settled = calculate_balances(&members(), &expenses, &shares, &[], &[], false).unwrap();
-        assert_eq!(settled["friend"].owed_paise, 300);
-        assert_eq!(settled["guest"].owed_paise, 0);
-        assert_eq!(settled["owner"].owed_paise, 0);
-
-        let projected = calculate_balances(&members(), &expenses, &shares, &[], &[], true).unwrap();
-        assert_eq!(projected["guest"].owed_paise, 300);
+        let balances = calculate_balances(&members(), &expenses, &shares, &[], &[]).unwrap();
+        assert_eq!(balances["friend"].owed_paise, 300);
+        assert_eq!(balances["guest"].owed_paise, 300);
+        assert_eq!(balances["owner"].owed_paise, 0);
     }
 
     #[test]
@@ -444,7 +439,7 @@ mod tests {
         ];
 
         let balances =
-            calculate_balances(&members, &expenses, &shares, &[], &legacy, false).unwrap();
+            calculate_balances(&members, &expenses, &shares, &[], &legacy).unwrap();
         assert_eq!(balances["guest"].owed_paise, 0);
         assert_eq!(balances["friend"].paid_paise, 0);
         assert_eq!(balances["owner"].paid_paise, 1_000);
@@ -477,18 +472,18 @@ mod tests {
         let original = calculate_balances(&members, &[], &shares, &[pending], &[], false).unwrap();
         assert_eq!(original["friend"].net_paise, -700);
 
-        let after = calculate_balances(&members, &[], &shares, &[paid], &[], false).unwrap();
+        let after = calculate_balances(&members, &[], &shares, &[paid], &[]).unwrap();
         assert_eq!(after["friend"].net_paise, -450);
         assert_eq!(after["owner"].net_paise, -250);
     }
 
     #[test]
     fn suggestions_preserve_total_and_emit_only_needed_payments() {
-        let net = BTreeMap::from([
+        let net = vec![
             ("owner".to_owned(), 700),
             ("friend".to_owned(), -200),
             ("guest".to_owned(), -500),
-        ]);
+        ];
         let suggestions = suggested_settlements(&net);
 
         assert_eq!(suggestions.len(), 2);
