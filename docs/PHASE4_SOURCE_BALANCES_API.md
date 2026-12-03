@@ -33,3 +33,12 @@ The SQL uses the V2 table and column names. Production schema version, role gran
 ## Verification scope
 
 Offline tests cover source-type recognition and precision-safe response conversion. Rust CI checks formatting, Clippy, and unit tests. Route/database integration and cross-user RLS tests require the two designated test accounts and a safely provided runtime connection. No live database was accessed for this implementation.
+
+
+## Paginated transactions
+
+`GET /api/v1/transactions?page=1` returns 20 of the authenticated user's transactions, newest first, along with total count and page metadata. Invalid page text defaults to page 1; page numbers are clamped to the available range.
+
+Each transaction includes its ID, direction, category, optional expense category, optional description, transaction date, creation time, and optional source name/type. `amount_paise` is a decimal string or null. The route applies the same transaction-local JWT claims, authenticated database role, and explicit user filter as the source-balance route. It uses a left join constrained to the transaction owner's source so missing/inactive source records do not remove the transaction or expose another user's source.
+
+Offline tests cover pagination defaults, empty results, rounding up, and out-of-range clamping. No live database was accessed.
