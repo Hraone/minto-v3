@@ -101,7 +101,12 @@ pub(super) async fn create_card_payment(
     let payment_type = match request.payment_type.as_deref().unwrap_or("regular") {
         "regular" => "regular",
         "loan" => "loan",
-        _ => return Err(error_response(StatusCode::BAD_REQUEST, "invalid_payment_type")),
+        _ => {
+            return Err(error_response(
+                StatusCode::BAD_REQUEST,
+                "invalid_payment_type",
+            ));
+        }
     };
     let (from_source_id, to_source_id) = parse_source_pair(
         request.from_source_id.as_deref(),
@@ -164,14 +169,19 @@ pub(super) async fn create_card_payment(
         .ok_or_else(|| error_response(StatusCode::BAD_REQUEST, "card_loan_not_found"))?;
 
         Some((
-            loan.try_get::<i64, _>("id")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            loan.try_get::<i64, _>("outstanding_paise")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
-            loan.try_get::<bool, _>("active")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+            loan.try_get::<i64, _>("id").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            loan.try_get::<i64, _>("outstanding_paise").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
+            loan.try_get::<bool, _>("active").map_err(|_| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?,
             loan.try_get::<bool, _>("amount_within_outstanding")
-                .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?,
+                .map_err(|_| {
+                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+                })?,
         ))
     } else {
         None
@@ -233,9 +243,7 @@ pub(super) async fn create_card_payment(
     .bind(leg_idempotency_key(base_key, out_suffix))
     .fetch_one(&mut *transaction)
     .await
-    .map_err(|_| {
-                error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
-            })?;
+    .map_err(|_| error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed"))?;
 
     let in_entry_id = sqlx::query_scalar::<_, i32>(
         "SELECT public.create_minto_personal_transaction($1, $2, $3, $4)",
@@ -247,8 +255,8 @@ pub(super) async fn create_card_payment(
     .fetch_one(&mut *transaction)
     .await
     .map_err(|_| {
-                        error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
-                    })?;
+                error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
+            })?;
 
     let stored_group = sqlx::query_scalar::<_, Uuid>(
         "SELECT outgoing.transfer_group
@@ -321,7 +329,10 @@ pub(super) async fn create_card_payment(
             .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
 
             match existing_payment {
-                Some(true) => (Some(loan_id.to_string()), Some(outstanding_paise.max(0).to_string())),
+                Some(true) => (
+                    Some(loan_id.to_string()),
+                    Some(outstanding_paise.max(0).to_string()),
+                ),
                 Some(false) => {
                     return Err(error_response(
                         StatusCode::CONFLICT,
@@ -379,10 +390,7 @@ pub(super) async fn create_card_payment(
                         .execute(&mut *transaction)
                         .await
                         .map_err(|_| {
-                            error_response(
-                                StatusCode::SERVICE_UNAVAILABLE,
-                                "database_unavailable",
-                            )
+                            error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
                         })?;
                     }
 
