@@ -102,7 +102,7 @@ fn parse_auth_config(
         return Ok(None);
     };
 
-    let mut url = Url::parse(&supabase_url)
+    let url = Url::parse(&supabase_url)
         .map_err(|_| ConfigError("SUPABASE_URL must be a valid HTTPS project URL"))?;
     if url.scheme() != "https"
         || url.host_str().is_none()
