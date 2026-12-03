@@ -64,10 +64,7 @@ fn amount_decimal(amount_paise: u64) -> String {
     format!("{}.{:02}", amount_paise / 100, amount_paise % 100)
 }
 
-fn previous_bill_answer(
-    setup_completed: bool,
-    answer: Option<bool>,
-) -> Result<bool, ()> {
+fn previous_bill_answer(setup_completed: bool, answer: Option<bool>) -> Result<bool, ()> {
     if setup_completed {
         Ok(false)
     } else {
@@ -95,9 +92,11 @@ pub(super) async fn create_card_payment(
             | AmountParseError::AboveLimit,
         ) => return Err(error_response(StatusCode::BAD_REQUEST, "invalid_amount")),
     };
-    let (from_source_id, to_source_id) =
-        parse_source_pair(request.from_source_id.as_deref(), request.to_source_id.as_deref())
-            .map_err(|_| error_response(StatusCode::BAD_REQUEST, "invalid_sources"))?;
+    let (from_source_id, to_source_id) = parse_source_pair(
+        request.from_source_id.as_deref(),
+        request.to_source_id.as_deref(),
+    )
+    .map_err(|_| error_response(StatusCode::BAD_REQUEST, "invalid_sources"))?;
 
     let Some(pool) = state.database.as_ref() else {
         return Err(error_response(
@@ -208,7 +207,9 @@ pub(super) async fn create_card_payment(
             .bind(user.user_id)
             .execute(&mut *transaction)
             .await
-            .map_err(|_| error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed"))?;
+            .map_err(|_| {
+                error_response(StatusCode::INTERNAL_SERVER_ERROR, "payment_save_failed")
+            })?;
         }
     }
 
