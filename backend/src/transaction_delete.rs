@@ -2,7 +2,6 @@
 
 use axum::{Extension, Json, extract::{Path, State}, http::StatusCode};
 use serde::Serialize;
-use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{AppState, auth::AuthenticatedUser, user_transaction::begin_user_transaction};
