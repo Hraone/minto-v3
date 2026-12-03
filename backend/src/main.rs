@@ -17,7 +17,7 @@ use axum::{
     extract::State,
     http::StatusCode,
     middleware,
-    routing::{get, post},
+    routing::get,
 };
 use serde::Serialize;
 use sqlx::PgPool;
