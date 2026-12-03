@@ -46,7 +46,7 @@ pub(super) struct TransactionListResponse {
 }
 
 #[derive(Serialize)]
-struct ApiError {
+pub(super) struct ApiError {
     code: &'static str,
 }
 
