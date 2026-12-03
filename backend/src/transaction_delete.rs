@@ -101,9 +101,7 @@ pub(super) async fn delete_transaction(
             .bind(group)
             .fetch_all(&mut *transaction)
             .await
-            .map_err(|_| {
-                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
-            })?;
+            .map_err(|_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
 
             if !payments.is_empty() {
                 let has_fixed_expense_loan_link = sqlx::query_scalar::<_, bool>(
@@ -164,10 +162,7 @@ pub(super) async fn delete_transaction(
                         .execute(&mut *transaction)
                         .await
                         .map_err(|_| {
-                            error_response(
-                                StatusCode::SERVICE_UNAVAILABLE,
-                                "database_unavailable",
-                            )
+                            error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
                         })?;
                     }
                 }
