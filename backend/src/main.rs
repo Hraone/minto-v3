@@ -102,6 +102,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch(source_write::update_source_identifier),
         )
         .route(
+            "/api/v1/sources/{source_id}/card-cycle",
+            patch(source_write::update_card_cycle),
+        )
+        .route(
             "/api/v1/sources/balances",
             get(source_routes::source_balances),
         )
