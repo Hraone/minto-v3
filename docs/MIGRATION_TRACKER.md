@@ -64,7 +64,7 @@
 
 ## Discovery
 
-- [x] Extract initial Flask route inventory (105 route decorators; includes health/version/static routes)
+- [x] Extract source-pinned Flask route inventory with handler, declared methods, and source lines (105 decorators; request/response and auth mapping remains open; see `docs/V2_ROUTE_INVENTORY.md`)
 - [ ] Complete request/response and frontend API contract mapping
 - [x] Extract preliminary table/function/index inventory from primary SQL files
 - [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping (selected-file inventory only in `docs/V2_DISCOVERY_SNAPSHOT.md`)
