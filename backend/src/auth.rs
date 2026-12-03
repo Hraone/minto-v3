@@ -3,14 +3,13 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     body::Body,
     extract::State,
-    http::{header::AUTHORIZATION, Request, StatusCode},
+    http::{Request, StatusCode, header::AUTHORIZATION},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 use jsonwebtoken::{
-    decode, decode_header,
+    Algorithm, DecodingKey, Validation, decode, decode_header,
     jwk::{Jwk, JwkSet},
-    Algorithm, DecodingKey, Validation,
 };
 use serde_json::Value;
 use tokio::{sync::RwLock, time::Instant};
@@ -92,13 +91,18 @@ impl Authenticator {
         let (key, algorithm) = match header.alg {
             Algorithm::HS256 => {
                 let secret = self.legacy_hs256_secret.as_ref().ok_or(AuthError)?;
-                (DecodingKey::from_secret(secret.as_bytes()), Algorithm::HS256)
+                (
+                    DecodingKey::from_secret(secret.as_bytes()),
+                    Algorithm::HS256,
+                )
             }
             Algorithm::ES256 | Algorithm::RS256 => {
                 let kid = header.kid.as_deref().ok_or(AuthError)?;
                 let jwk = self.signing_key(kid).await?;
-                let algorithm = header.alg;
-                (DecodingKey::from_jwk(&jwk).map_err(|_| AuthError)?, algorithm)
+                (
+                    DecodingKey::from_jwk(&jwk).map_err(|_| AuthError)?,
+                    header.alg,
+                )
             }
             _ => return Err(AuthError),
         };
