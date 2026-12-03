@@ -1,4 +1,5 @@
 pub mod auth;
+mod card_payment_routes;
 mod budget_routes;
 mod config;
 mod database;
@@ -126,6 +127,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(
             "/api/v1/transfers",
             axum::routing::post(transfer_routes::create_transfer),
+        )
+        .route(
+            "/api/v1/card-payments",
+            axum::routing::post(card_payment_routes::create_card_payment),
         )
         .route(
             "/api/v1/budgets",
