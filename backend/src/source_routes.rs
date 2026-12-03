@@ -23,7 +23,7 @@ use crate::{
 };
 
 #[derive(Serialize)]
-struct ApiError {
+pub(super) struct ApiError {
     code: &'static str,
 }
 
@@ -87,7 +87,7 @@ fn error_response(status: StatusCode, code: &'static str) -> (StatusCode, Json<A
     (status, Json(ApiError { code }))
 }
 
-pub(crate) async fn source_balances(
+pub(super) async fn source_balances(
     State(state): State<AppState>,
     Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<SourceBalancesResponse>, (StatusCode, Json<ApiError>)> {
