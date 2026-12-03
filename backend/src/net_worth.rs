@@ -3,9 +3,7 @@
 //! This mirrors V2's compute_net_worth rules. The caller must pass rows scoped
 //! to the authenticated user; this module performs no queries or writes.
 
-use crate::{
-    source_accounts::{AccountBalance, AccountSource, Direction, SourceKind},
-};
+use crate::source_accounts::{AccountBalance, AccountSource, Direction, SourceKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TripShareStatus {
@@ -86,9 +84,7 @@ fn rounded_ratio_tenths(numerator: u128, denominator: u128) -> Result<u128, NetW
         .ok_or(NetWorthError::Overflow)?;
     let quotient = scaled / denominator;
     let remainder = scaled % denominator;
-    let twice_remainder = remainder
-        .checked_mul(2)
-        .ok_or(NetWorthError::Overflow)?;
+    let twice_remainder = remainder.checked_mul(2).ok_or(NetWorthError::Overflow)?;
 
     if twice_remainder > denominator || (twice_remainder == denominator && quotient % 2 == 1) {
         quotient.checked_add(1).ok_or(NetWorthError::Overflow)
@@ -126,7 +122,10 @@ pub fn compute_net_worth(
     }
 
     let mut total_credit_card_limit_paise = 0_u128;
-    for source in sources.iter().filter(|source| source.kind == SourceKind::CreditCard) {
+    for source in sources
+        .iter()
+        .filter(|source| source.kind == SourceKind::CreditCard)
+    {
         if let Some(limit) = source.credit_limit_paise.filter(|limit| *limit > 0) {
             add_unsigned(&mut total_credit_card_limit_paise, limit)?;
         }
@@ -140,16 +139,28 @@ pub fn compute_net_worth(
         }
         match transaction.category {
             NetWorthCategory::Investment => {
-                add_signed(&mut invested_paise, transaction.amount_paise, transaction.direction)?;
+                add_signed(
+                    &mut invested_paise,
+                    transaction.amount_paise,
+                    transaction.direction,
+                )?;
             }
             NetWorthCategory::Lending => {
                 let counts_as_asset = transaction.trip_expense_share_id.is_none()
                     || matches!(
                         transaction.trip_share_status,
-                        Some(TripShareStatus::Pending | TripShareStatus::Accepted | TripShareStatus::Settled)
+                        Some(
+                            TripShareStatus::Pending
+                                | TripShareStatus::Accepted
+                                | TripShareStatus::Settled
+                        )
                     );
                 if counts_as_asset {
-                    add_signed(&mut lent_paise, transaction.amount_paise, transaction.direction)?;
+                    add_signed(
+                        &mut lent_paise,
+                        transaction.amount_paise,
+                        transaction.direction,
+                    )?;
                 }
             }
             NetWorthCategory::Other => {}
@@ -180,10 +191,26 @@ pub fn compute_net_worth(
     let net_worth_paise = total_savings_paise
         .checked_add(invested_paise)
         .and_then(|value| value.checked_add(lent_paise))
-        .and_then(|value| i128::try_from(manual_assets_paise).ok().and_then(|assets| value.checked_add(assets)))
-        .and_then(|value| i128::try_from(total_credit_card_debt_paise).ok().and_then(|debt| value.checked_sub(debt)))
-        .and_then(|value| i128::try_from(manual_liabilities_paise).ok().and_then(|liabilities| value.checked_sub(liabilities)))
-        .and_then(|value| i128::try_from(trip_payables_paise).ok().and_then(|payables| value.checked_sub(payables)))
+        .and_then(|value| {
+            i128::try_from(manual_assets_paise)
+                .ok()
+                .and_then(|assets| value.checked_add(assets))
+        })
+        .and_then(|value| {
+            i128::try_from(total_credit_card_debt_paise)
+                .ok()
+                .and_then(|debt| value.checked_sub(debt))
+        })
+        .and_then(|value| {
+            i128::try_from(manual_liabilities_paise)
+                .ok()
+                .and_then(|liabilities| value.checked_sub(liabilities))
+        })
+        .and_then(|value| {
+            i128::try_from(trip_payables_paise)
+                .ok()
+                .and_then(|payables| value.checked_sub(payables))
+        })
         .ok_or(NetWorthError::Overflow)?;
 
     Ok(NetWorthSummary {
@@ -202,8 +229,8 @@ pub fn compute_net_worth(
 #[cfg(test)]
 mod tests {
     use super::{
-        ManualItemType, ManualNetWorthItem, NetWorthCategory, NetWorthTransaction,
-        TripShareStatus, compute_net_worth,
+        ManualItemType, ManualNetWorthItem, NetWorthCategory, NetWorthTransaction, TripShareStatus,
+        compute_net_worth,
     };
     use crate::source_accounts::{AccountBalance, AccountSource, Direction, SourceKind};
 
@@ -260,18 +287,51 @@ mod tests {
             balance(SourceKind::CreditCard, None, Some(0)),
         ];
         let transactions = vec![
-            transaction(5_000, Direction::Out, NetWorthCategory::Investment, None, None),
-            transaction(1_000, Direction::In, NetWorthCategory::Investment, None, None),
+            transaction(
+                5_000,
+                Direction::Out,
+                NetWorthCategory::Investment,
+                None,
+                None,
+            ),
+            transaction(
+                1_000,
+                Direction::In,
+                NetWorthCategory::Investment,
+                None,
+                None,
+            ),
             transaction(2_000, Direction::Out, NetWorthCategory::Lending, None, None),
             transaction(500, Direction::In, NetWorthCategory::Lending, None, None),
-            transaction(700, Direction::Out, NetWorthCategory::Lending, Some("share-1"), Some(TripShareStatus::Pending)),
-            transaction(300, Direction::Out, NetWorthCategory::Lending, Some("share-2"), Some(TripShareStatus::Rejected)),
+            transaction(
+                700,
+                Direction::Out,
+                NetWorthCategory::Lending,
+                Some("share-1"),
+                Some(TripShareStatus::Pending),
+            ),
+            transaction(
+                300,
+                Direction::Out,
+                NetWorthCategory::Lending,
+                Some("share-2"),
+                Some(TripShareStatus::Rejected),
+            ),
             transaction(900, Direction::Out, NetWorthCategory::Other, None, None),
         ];
         let manual = vec![
-            ManualNetWorthItem { amount_paise: 4_000, item_type: ManualItemType::Asset },
-            ManualNetWorthItem { amount_paise: 1_000, item_type: ManualItemType::Liability },
-            ManualNetWorthItem { amount_paise: 7_000, item_type: ManualItemType::Other },
+            ManualNetWorthItem {
+                amount_paise: 4_000,
+                item_type: ManualItemType::Asset,
+            },
+            ManualNetWorthItem {
+                amount_paise: 1_000,
+                item_type: ManualItemType::Liability,
+            },
+            ManualNetWorthItem {
+                amount_paise: 7_000,
+                item_type: ManualItemType::Other,
+            },
         ];
 
         let result = compute_net_worth(&sources, &balances, &transactions, &manual, 800).unwrap();
