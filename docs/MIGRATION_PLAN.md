@@ -39,11 +39,13 @@ Source-derived fixtures and behavior notes are merged. Runtime journeys and exec
 - Add request tracing, a consistent error model, API versioning, and OpenAPI contract generation.
 - Verify cross-user denial and pooled-connection context cleanup against the selected Supabase project with the two test accounts.
 
-Current branch work adds signature and claim validation, a protected identity route, and the transaction helper. CI and live RLS/role checks are still pending. No live SQL has been executed.
+Current branch work adds signature and claim validation, a protected identity route, and the transaction helper. Offline JWT tests and Rust CI pass; live RLS/role checks are still pending. No live SQL has been executed.
 
-## Phase 4 — Core finance
+## Phase 4 — Core finance (in progress)
 
 Migrate accounts, transactions, transfers, budgets, credit cards, dashboard, and net worth one capability at a time. Compare V3 results against V2 before enabling each capability.
+
+The first safe domain slice adds integer-paise amount representation and V2-compatible equal splitting. HTTP amount parsing remains undecided because V2 Python float rounding differs at boundary inputs from exact decimal parsing. No finance route or database query has been added yet.
 
 ## Phase 5 — Social and trip features
 
