@@ -8,7 +8,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TripTripShareStatus {
+pub enum TripShareStatus {
     Pending,
     Accepted,
     Settled,
