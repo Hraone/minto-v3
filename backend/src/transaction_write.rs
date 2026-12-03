@@ -4,11 +4,7 @@
 //! non-atomic inserts. The RPC must exist and the authenticated role must
 //! retain its deployed grant. This handler does not run migrations.
 
-use axum::{
-    Extension, Json,
-    extract::State,
-    http::StatusCode,
-};
+use axum::{Extension, Json, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -62,12 +58,27 @@ fn validation_error(message: &'static str) -> (StatusCode, Json<ApiError>) {
 fn fixed_categories(kind: &str) -> &'static [&'static str] {
     match kind {
         "expense" => &[
-            "food", "travel", "bills", "shopping", "health", "insurance",
-            "entertainment", "groceries", "rent", "other",
+            "food",
+            "travel",
+            "bills",
+            "shopping",
+            "health",
+            "insurance",
+            "entertainment",
+            "groceries",
+            "rent",
+            "other",
         ],
         "investment" => &[
-            "mutual_fund", "stocks", "sip", "fixed_deposit", "recurring_deposit",
-            "gold", "ppf_nps", "crypto", "other",
+            "mutual_fund",
+            "stocks",
+            "sip",
+            "fixed_deposit",
+            "recurring_deposit",
+            "gold",
+            "ppf_nps",
+            "crypto",
+            "other",
         ],
         _ => &[],
     }
@@ -177,17 +188,25 @@ pub(super) async fn create_transaction(
         return Err(validation_error("Choose In or Out and a transaction type."));
     };
     if !matches!(direction, "in" | "out")
-        || !matches!(category, "expense" | "income" | "investment" | "lending" | "transfer")
+        || !matches!(
+            category,
+            "expense" | "income" | "investment" | "lending" | "transfer"
+        )
     {
         return Err(validation_error("Choose In or Out and a transaction type."));
     }
     if request.source_type_filter.as_deref() != Some("savings")
         && request.source_type_filter.as_deref() != Some("credit_card")
     {
-        return Err(validation_error("Choose whether this entry uses cash/bank or a card."));
+        return Err(validation_error(
+            "Choose whether this entry uses cash/bank or a card.",
+        ));
     }
 
-    let expense_category = request.expense_category.as_deref().filter(|value| !value.is_empty());
+    let expense_category = request
+        .expense_category
+        .as_deref()
+        .filter(|value| !value.is_empty());
     let investment_category = request
         .investment_category
         .as_deref()
@@ -215,10 +234,13 @@ pub(super) async fn create_transaction(
         .and_then(|value| value.parse::<i32>().ok())
         .filter(|value| *value > 0)
         .ok_or_else(|| validation_error("Choose a cash/bank account or card."))?;
-    let transaction_date = match request.transaction_date.as_deref().filter(|value| !value.is_empty()) {
+    let transaction_date = match request
+        .transaction_date
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
         Some(raw) => Some(
-            parse_iso_date(raw)
-                .ok_or_else(|| validation_error("That date doesn't look right."))?,
+            parse_iso_date(raw).ok_or_else(|| validation_error("That date doesn't look right."))?,
         ),
         None => None,
     };
@@ -302,9 +324,9 @@ pub(super) async fn create_transaction(
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty());
-    let entry_text = notes.map(str::to_owned).unwrap_or_else(|| {
-        format!("{direction} {amount} {category}")
-    });
+    let entry_text = notes
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("{direction} {amount} {category}"));
     let mut transaction_data = json!({
         "currency": "INR",
         "direction": direction,
