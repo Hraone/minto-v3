@@ -6,7 +6,7 @@
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier/card-cycle updates, paginated transaction reads, atomic personal transaction creation/deletion, and current-month budget read/upsert/delete routes are implemented with offline tests; the net-worth helper remains offline-only. Live schema/RPC/RLS verification and remaining finance features are pending.
+- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier/card-cycle updates, paginated transaction reads, atomic personal transaction create/delete and bank transfers, and current-month budget read/upsert/delete routes are implemented with offline tests; the net-worth helper remains offline-only. Live schema/RPC/RLS verification and remaining finance features are pending.
 - Phase 5 — Social and trips: In progress on a separate branch; offline trip-accounting rules, V2 fixtures, auth/error foundations, and the full route inventory are recorded. Trip API routes, runtime authorization/parity, and the remaining social features are pending.
 - Phases 6–8 — Administration/supporting features, hardening, and rollout: Not started.
 
@@ -103,10 +103,11 @@
 - [x] Add authenticated source creation, identifier-update, and card-cycle update routes, source listing and source-balance reads, and paginated transaction listing using user-scoped RLS context; response amounts are precision-safe paise strings
 - [x] Add an authenticated personal transaction creation route that uses the existing atomic V2 RPC and V2-compatible input validation
 - [x] Add authenticated atomic transaction deletion with linked-transfer grouping and fixed-expense payment cleanup
+- [x] Add two-leg authenticated bank transfers through the existing atomic RPC in one SQLx transaction
 - [x] Add authenticated current-month category-budget read, upsert, and delete routes with V2 timezone, category, amount, and half-even percentage behavior
 - [ ] Verify the deployed RPC, role grant, SQL schema, and RLS behavior against the shared project without applying changes
 - [ ] Migrate remaining account CRUD and transaction update capabilities
-- [ ] Add personal transfer creation, remaining credit-card workflows, and dashboard routes
+- [ ] Migrate remaining credit-card workflows and dashboard routes
 - [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
 - [ ] Connect net-worth calculations to authenticated route and user-scoped queries
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
