@@ -277,7 +277,7 @@ pub fn suggested_settlements(net_paise: &[(String, i128)]) -> Vec<SettlementSugg
     suggestions
 }
 
-/// Accepted/settled unpaid shares for a user's trip member rows, in whole paise.
+/// Pending, accepted, and settled unpaid shares for a user's trip member rows, in whole paise.
 pub fn payables_for_user(
     member_ids: &[String],
     expenses: &[TripExpense],
@@ -297,7 +297,10 @@ pub fn payables_for_user(
             continue;
         };
         if !member_ids.contains(member_id)
-            || !matches!(share.status, ShareStatus::Accepted | ShareStatus::Settled)
+            || !matches!(
+                share.status,
+                ShareStatus::Pending | ShareStatus::Accepted | ShareStatus::Settled
+            )
             || payer_by_expense
                 .get(share.expense_id.as_str())
                 .is_some_and(|payer| *payer == Some(member_id))
