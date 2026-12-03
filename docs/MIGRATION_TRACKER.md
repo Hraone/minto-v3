@@ -6,7 +6,7 @@
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier/card-cycle updates, paginated transaction reads, atomic personal transaction create/delete, bank transfers, regular/loan card payments, card-loan setup/update/removal with linked fixed-expense updates, current-month budget read/upsert/delete, and a period-based dashboard flow summary are implemented with offline tests. Loan payment deletion restores outstanding balance and removes its history row atomically. The net-worth helper remains offline-only. Live schema/RPC/RLS verification, dashboard commitments/forecasts, and the protected net-worth route remain pending. Static review of V2 commit d3ac50c confirms there are no dedicated source-deletion or transaction-update handlers to port.
+- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier/card-cycle updates, paginated transaction reads, atomic personal transaction create/delete, bank transfers, regular/loan card payments, card-loan setup/update/removal with linked fixed-expense updates, current-month budget read/upsert/delete, and a period-based dashboard flow summary with card forecasts and 31-day upcoming commitments are implemented with offline tests. Loan payment deletion restores outstanding balance and removes its history row atomically. The net-worth helper remains offline-only. Live schema/RPC/RLS verification, dashboard salary-cycle/safe-to-spend, and the protected net-worth route remain pending. Static review of V2 commit d3ac50c confirms there are no dedicated source-deletion or transaction-update handlers to port.
 - Phase 5 — Social and trips: In progress on a separate branch; offline trip-accounting rules, V2 fixtures, auth/error foundations, and the full route inventory are recorded. Trip API routes, runtime authorization/parity, and the remaining social features are pending.
 - Phases 6–8 — Administration/supporting features, hardening, and rollout: Not started.
 
@@ -111,7 +111,7 @@
 - [x] Add authenticated card-loan setup/update/removal and linked fixed-expense updates under user-scoped SQLx context
 - [x] Add atomic CC loan/EMI payment allocation and restore the loan ledger when its linked transfer is deleted
 - [x] Add a period-based dashboard flow summary with recent transactions
-- [ ] Add dashboard commitments/forecasts and a protected net-worth route
+- [x] Add card forecasts and unpaid fixed-expense/credit-card commitments to the period dashboard\n- [ ] Add dashboard salary-cycle/safe-to-spend and protected net-worth
 - [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
 - [ ] Connect net-worth calculations to authenticated route and user-scoped queries
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
