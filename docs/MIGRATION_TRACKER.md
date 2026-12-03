@@ -100,7 +100,9 @@
 - [x] Document its validation order and rounded-zero edge case
 - [x] Add source-derived all-time savings, cash, and credit-card balance calculations
 - [x] Add authenticated read-only source-balance and paginated transaction-list routes using the user-scoped RLS transaction helper; response amounts are precision-safe paise strings
-- [ ] Wire transaction amount parsing and write semantics into authenticated finance routes
+- [x] Add an authenticated personal transaction creation route that uses the existing atomic V2 RPC and V2-compatible input validation
+- [ ] Verify the deployed RPC, role grant, SQL schema, and RLS behavior against the shared project without applying changes
+- [ ] Migrate transfers, budgets, credit cards, and dashboard routes
 - [ ] Migrate accounts and transaction capability one route at a time
 - [ ] Migrate transfers, budgets, credit cards, and dashboard routes
 - [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
