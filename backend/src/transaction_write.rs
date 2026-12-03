@@ -198,14 +198,6 @@ pub(super) async fn create_transaction(
     {
         return Err(validation_error("Choose In or Out and a transaction type."));
     }
-    if request.source_type_filter.as_deref() != Some("savings")
-        && request.source_type_filter.as_deref() != Some("credit_card")
-    {
-        return Err(validation_error(
-            "Choose whether this entry uses cash/bank or a card.",
-        ));
-    }
-
     let expense_category = request
         .expense_category
         .as_deref()
@@ -230,24 +222,6 @@ pub(super) async fn create_transaction(
             "Add who the money was lent to or came back from.",
         ));
     }
-    let source_id = request
-        .source_id
-        .as_deref()
-        .filter(|value| !value.is_empty())
-        .and_then(|value| value.parse::<i32>().ok())
-        .filter(|value| *value > 0)
-        .ok_or_else(|| validation_error("Choose a cash/bank account or card."))?;
-    let transaction_date = match request
-        .transaction_date
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    {
-        Some(raw) => Some(
-            parse_iso_date(raw).ok_or_else(|| validation_error("That date doesn't look right."))?,
-        ),
-        None => None,
-    };
-
     let Some(pool) = state.database.as_ref() else {
         return Err(error_response(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -292,6 +266,35 @@ pub(super) async fn create_transaction(
         }
     }
 
+    if request.source_type_filter.as_deref() != Some("savings")
+        && request.source_type_filter.as_deref() != Some("credit_card")
+    {
+        return Err(validation_error(
+            "Choose whether this entry uses cash/bank or a card.",
+        ));
+    }
+
+    let transaction_date = match request
+        .transaction_date
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
+        Some(raw) => Some(
+            parse_iso_date(raw).ok_or_else(|| validation_error("That date doesn't look right."))?,
+        ),
+        None => None,
+    };
+
+    let source_id_text = request
+        .source_id
+        .as_deref()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| validation_error("Choose a cash/bank account or card."))?;
+    let source_id = source_id_text
+        .parse::<i32>()
+        .ok()
+        .filter(|value| *value > 0)
+        .ok_or_else(|| validation_error("Pick one of your accounts."))?;
     let source_type = sqlx::query_scalar::<_, String>(
         "SELECT source_type FROM public.user_sources \
          WHERE id = $1 AND user_id = $2 AND active = TRUE LIMIT 1",
