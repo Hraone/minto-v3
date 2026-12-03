@@ -218,14 +218,14 @@ pub(super) async fn get_dashboard(
     }
 
     let source_rows = sqlx::query(
-        "SELECT source.name AS source_name, ROUND(SUM(transaction.amount) * 100)::text AS amount_paise
-         FROM public.transactions AS transaction
+        "SELECT source.name AS source_name, ROUND(SUM(txn.amount) * 100)::text AS amount_paise
+         FROM public.transactions AS txn
          JOIN public.user_sources AS source
-           ON source.id = transaction.source_id AND source.user_id = transaction.user_id
-         WHERE transaction.user_id = $1
-           AND ($2::date IS NULL OR transaction.transaction_date >= $2::date)
-           AND transaction.direction = 'out' AND transaction.amount <> 0
-           AND (transaction.category IS NULL OR transaction.category NOT IN
+           ON source.id = txn.source_id AND source.user_id = txn.user_id
+         WHERE txn.user_id = $1
+           AND ($2::date IS NULL OR txn.transaction_date >= $2::date)
+           AND txn.direction = 'out' AND txn.amount <> 0
+           AND (txn.category IS NULL OR txn.category NOT IN
                ('transfer', 'lending', 'trip_expense_payment', 'trip_settlement'))
          GROUP BY source.name
          ORDER BY amount_paise::numeric DESC, source_name",
@@ -248,19 +248,19 @@ pub(super) async fn get_dashboard(
     }
 
     let recent_rows = sqlx::query(
-        "SELECT transaction.id, transaction.direction, transaction.category,
-                transaction.expense_category, transaction.investment_category,
-                transaction.source_id, ROUND(COALESCE(transaction.amount, 0) * 100)::text
+        "SELECT txn.id, txn.direction, txn.category,
+                txn.expense_category, txn.investment_category,
+                txn.source_id, ROUND(COALESCE(txn.amount, 0) * 100)::text
                     AS amount_paise,
-                transaction.currency, transaction.description,
-                transaction.transaction_date::text AS transaction_date,
+                txn.currency, txn.description,
+                txn.transaction_date::text AS txn_date,
                 source.name AS source_name, source.source_type
-         FROM public.transactions AS transaction
+         FROM public.transactions AS txn
          LEFT JOIN public.user_sources AS source
-           ON source.id = transaction.source_id AND source.user_id = transaction.user_id
-         WHERE transaction.user_id = $1
-           AND ($2::date IS NULL OR transaction.transaction_date >= $2::date)
-         ORDER BY transaction.transaction_date DESC, transaction.created_at DESC
+           ON source.id = txn.source_id AND source.user_id = txn.user_id
+         WHERE txn.user_id = $1
+           AND ($2::date IS NULL OR txn.transaction_date >= $2::date)
+         ORDER BY txn.transaction_date DESC, txn.created_at DESC
          LIMIT 5",
     )
     .bind(user.user_id)
