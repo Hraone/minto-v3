@@ -35,7 +35,7 @@ struct SourceBalanceView {
 }
 
 #[derive(Serialize)]
-struct SourceBalancesResponse {
+pub(super) struct SourceBalancesResponse {
     sources: Vec<SourceBalanceView>,
 }
 
