@@ -108,9 +108,11 @@
 
 - [x] Add bounded positive paise representation with integer-only formatting
 - [x] Implement equal split with remainder paise assigned in input order
-- [x] Document unresolved V2 float input-rounding compatibility
-- [x] Run Rust formatting, Clippy, and unit tests for the paise foundation in CI
-- [ ] Select and document the V3 request amount parsing rule
+- [x] Implement and test V2 float-then-round parsing with boundary vectors
+- [x] Document validation order and rounded-zero behavior
+- [x] Add source-derived savings, cash, and credit-card balance calculations
+- [x] Run Rust formatting, Clippy, and unit tests for the finance foundation in CI
+- [ ] Wire parsing and balance calculations into authenticated finance routes
 - [ ] Migrate accounts and transaction capability one route at a time
 - [ ] Migrate transfers, budgets, credit cards, dashboard, and net worth
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
