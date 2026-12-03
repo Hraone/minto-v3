@@ -341,6 +341,217 @@ mod tests {
         LegacySplit, SettlementStatus, ShareStatus, TripExpense, TripMember, TripSettlement,
         TripShare, calculate_balances, payables_for_user, suggested_settlements,
     };
+    use crate::money::{AmountPaise, ParsedAmount, parse_v2_amount};
+    use serde_json::Value;
+
+
+    fn fixture_id(value: &Value) -> String {
+        value
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| value.to_string())
+    }
+
+    fn fixture_optional_id(row: &Value, keys: &[&str]) -> Option<String> {
+        keys.iter()
+            .find_map(|key| row.get(*key).filter(|value| !value.is_null()))
+            .map(fixture_id)
+    }
+
+    fn fixture_amount_paise(value: &Value) -> u64 {
+        let raw = value
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| value.to_string());
+        match parse_v2_amount(Some(&raw), true).expect("fixture amount is valid") {
+            ParsedAmount::Paise(amount) => amount,
+            ParsedAmount::Missing => panic!("fixture amount is present"),
+        }
+    }
+
+    fn run_trip_compatibility_case(case: &Value) {
+        let input = &case["input"];
+        let expected = &case["expected"];
+
+        if let Some(member_rows) = input.get("members").and_then(Value::as_array) {
+            let members: Vec<TripMember> = member_rows
+                .iter()
+                .map(|member| TripMember {
+                    id: fixture_optional_id(member, &["id", "member_id"])
+                        .expect("fixture member has an id"),
+                    aliases: ["display_name", "guest_name", "name"]
+                        .iter()
+                        .filter_map(|key| member.get(*key).and_then(Value::as_str))
+                        .map(str::to_owned)
+                        .collect(),
+                    is_owner: member.get("role").and_then(Value::as_str) == Some("owner"),
+                })
+                .collect();
+            let expenses: Vec<TripExpense> = input["expenses"]
+                .as_array()
+                .expect("trip fixture has expenses")
+                .iter()
+                .map(|expense| TripExpense {
+                    id: fixture_optional_id(expense, &["id", "trip_expense_id"])
+                        .expect("fixture expense has an id"),
+                    amount_paise: fixture_amount_paise(&expense["amount"]),
+                    payer_member_id: fixture_optional_id(expense, &["payer_member_id"]),
+                    paid_by: expense
+                        .get("paid_by")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                })
+                .collect();
+            let shares: Vec<TripShare> = input["shares"]
+                .as_array()
+                .expect("trip fixture has shares")
+                .iter()
+                .map(|share| TripShare {
+                    expense_id: fixture_optional_id(share, &["trip_expense_id", "expense_id"])
+                        .expect("fixture share has an expense id"),
+                    amount_paise: fixture_amount_paise(
+                        share
+                            .get("amount")
+                            .or_else(|| share.get("share_amount"))
+                            .expect("fixture share has an amount"),
+                    ),
+                    member_id: fixture_optional_id(share, &["trip_member_id", "member_id"]),
+                    participant_name: share
+                        .get("participant_name")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    status: match share["status"].as_str() {
+                        Some("pending") => ShareStatus::Pending,
+                        Some("accepted") => ShareStatus::Accepted,
+                        Some("settled") => ShareStatus::Settled,
+                        Some("rejected") => ShareStatus::Rejected,
+                        other => panic!("unknown fixture share status: {other:?}"),
+                    },
+                })
+                .collect();
+            let legacy: Vec<LegacySplit> = input
+                .get("legacy_splits")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|split| LegacySplit {
+                    expense_id: fixture_optional_id(split, &["trip_expense_id", "expense_id"])
+                        .expect("fixture split has an expense id"),
+                    share_amount_paise: fixture_amount_paise(&split["share_amount"]),
+                    member_id: fixture_optional_id(split, &["trip_member_id", "member_id"]),
+                    participant_name: split
+                        .get("participant_name")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                })
+                .collect();
+            let settlements: Vec<TripSettlement> = input["settlements"]
+                .as_array()
+                .expect("trip fixture has settlements")
+                .iter()
+                .map(|settlement| TripSettlement {
+                    amount_paise: fixture_amount_paise(&settlement["amount"]),
+                    from_member_id: fixture_optional_id(settlement, &["from_member_id"]),
+                    to_member_id: fixture_optional_id(settlement, &["to_member_id"]),
+                    from_person: settlement
+                        .get("from_person")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    to_person: settlement
+                        .get("to_person")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    status: match settlement["status"].as_str() {
+                        Some("pending") => SettlementStatus::Pending,
+                        Some("paid") => SettlementStatus::Paid,
+                        other => panic!("unknown fixture settlement status: {other:?}"),
+                    },
+                })
+                .collect();
+
+            let balances = calculate_balances(
+                &members,
+                &expenses,
+                &shares,
+                &settlements,
+                &legacy,
+            )
+            .expect("fixture balances fit");
+            for (metric, field) in [
+                ("paid_paise", "paid_paise"),
+                ("owed_paise", "owed_paise"),
+                ("net_paise", "net_paise"),
+            ] {
+                if let Some(expected_values) = expected.get(metric).and_then(Value::as_object) {
+                    for (id, expected_value) in expected_values {
+                        let balance = balances.get(id).expect("expected member exists");
+                        let actual = match field {
+                            "paid_paise" => i128::try_from(balance.paid_paise).unwrap(),
+                            "owed_paise" => i128::try_from(balance.owed_paise).unwrap(),
+                            _ => balance.net_paise,
+                        };
+                        assert_eq!(actual, expected_value.as_i64().unwrap().into(), "{}", case["id"]);
+                    }
+                }
+            }
+
+            let member_ids: Vec<String> = input["payable_member_ids"]
+                .as_array()
+                .expect("trip fixture has payable members")
+                .iter()
+                .map(fixture_id)
+                .collect();
+            let payables = payables_for_user(&member_ids, &expenses, &shares, &settlements)
+                .expect("fixture payables fit");
+            let expected_payables = u128::from(expected["trip_payables_rupees"].as_u64().unwrap()) * 100;
+            assert_eq!(payables, expected_payables, "{}", case["id"]);
+        }
+
+        if let Some(net_values) = input.get("net_paise").and_then(Value::as_object) {
+            let net: Vec<(String, i128)> = net_values
+                .iter()
+                .map(|(id, amount)| (id.clone(), i128::from(amount.as_i64().unwrap())))
+                .collect();
+            let suggestions = suggested_settlements(&net);
+            let expected_payments = expected["payments"].as_array().unwrap();
+            assert_eq!(suggestions.len(), expected_payments.len(), "{}", case["id"]);
+            for (suggestion, payment) in suggestions.iter().zip(expected_payments) {
+                assert_eq!(suggestion.from_member_id, fixture_id(&payment["from_member_id"]));
+                assert_eq!(suggestion.to_member_id, fixture_id(&payment["to_member_id"]));
+                assert_eq!(
+                    suggestion.amount_paise,
+                    u128::from(fixture_amount_paise(&payment["amount_rupees"].clone())),
+                    "{}",
+                    case["id"]
+                );
+            }
+        }
+
+        if let Some(total) = input.get("total_paise").and_then(Value::as_u64) {
+            let names = input["names"].as_array().unwrap();
+            let split = AmountPaise::new(total).unwrap().split_equally(names.len()).unwrap();
+            assert_eq!(split.iter().map(|amount| amount.paise()).sum::<u64>(), total);
+            for (name, amount) in names.iter().zip(split) {
+                assert_eq!(
+                    expected["shares_paise"][name.as_str().unwrap()].as_u64(),
+                    Some(amount.paise()),
+                    "{}",
+                    case["id"]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn v2_trip_accounting_fixture_cases_match_rust_calculations() {
+        let fixtures: Value = serde_json::from_str(include_str!(
+            "../../tests/compatibility/v2_trip_accounting.json"
+        ))
+        .unwrap();
+        for case in fixtures["cases"].as_array().unwrap() {
+            run_trip_compatibility_case(case);
+        }
+    }
 
     fn members() -> Vec<TripMember> {
         vec![
