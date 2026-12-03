@@ -142,8 +142,7 @@ pub fn compute_source_balances(
 #[cfg(test)]
 mod tests {
     use super::{
-        AccountSource, Direction, SourceBalanceError, SourceKind, SourceTransaction,
-        compute_source_balances,
+        AccountSource, Direction, SourceKind, SourceTransaction, compute_source_balances,
     };
 
     fn source(
@@ -242,16 +241,17 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unrepresentable_flow_totals() {
+    fn accumulates_large_flow_totals_without_u64_overflow() {
         let sources = vec![source("bank", SourceKind::Savings, 0, 0, None)];
         let transactions = vec![
             transaction(Some("bank"), u64::MAX, Direction::In, None),
             transaction(Some("bank"), u64::MAX, Direction::In, None),
         ];
 
+        let balances = compute_source_balances(&sources, &transactions).unwrap();
         assert_eq!(
-            compute_source_balances(&sources, &transactions),
-            Err(SourceBalanceError::Overflow)
+            balances[0].balance_paise,
+            Some(36_893_488_147_419_103_230_i128)
         );
     }
 }
