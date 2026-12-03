@@ -5,6 +5,7 @@ pub mod money;
 pub mod net_worth;
 pub mod source_accounts;
 mod source_routes;
+mod source_write;
 mod transaction_routes;
 mod transaction_write;
 pub mod user_transaction;
@@ -13,6 +14,7 @@ use std::time::Duration;
 
 use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
 use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
+use axum::routing::post;
 use serde::Serialize;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
@@ -94,6 +96,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let authenticated_routes = Router::new()
         .route("/api/v1/me", get(current_user))
+        .route("/api/v1/sources", post(source_write::create_source))
         .route(
             "/api/v1/sources/balances",
             get(source_routes::source_balances),
