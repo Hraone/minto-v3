@@ -6,7 +6,7 @@
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier and credit-card-cycle updates, paginated transaction reads, and atomic personal transaction creation are implemented with offline tests; the net-worth helper remains offline-only. Live schema/RPC/RLS verification and remaining finance routes/features are pending.
+- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier/card-cycle updates, paginated transaction reads, atomic personal transaction creation, and read-only current-month budget status are implemented with offline tests; the net-worth helper remains offline-only. Live schema/RPC/RLS verification and remaining finance mutations/features are pending.
 - Phases 5–8 — Social/trip migration, administration, hardening, and rollout: Not started.
 
 ## Phase 1 — Shared database coexistence foundation
@@ -101,9 +101,10 @@
 - [x] Add source-derived all-time savings, cash, and credit-card balance calculations
 - [x] Add authenticated source creation, identifier-update, and card-cycle update routes, source listing and source-balance reads, and paginated transaction listing using user-scoped RLS context; response amounts are precision-safe paise strings
 - [x] Add an authenticated personal transaction creation route that uses the existing atomic V2 RPC and V2-compatible input validation
+- [x] Add an authenticated read-only current-month category-budget status route with V2 timezone, grouping, and half-even percentage rounding behavior
 - [ ] Verify the deployed RPC, role grant, SQL schema, and RLS behavior against the shared project without applying changes
 - [ ] Migrate remaining account CRUD and transaction update/delete capabilities
-- [ ] Migrate transfers, budgets, credit cards, and dashboard routes
+- [ ] Migrate transfers, budget mutations, credit-card workflows, and dashboard routes
 - [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
 - [ ] Connect net-worth calculations to authenticated route and user-scoped queries
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
