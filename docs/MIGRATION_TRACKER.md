@@ -5,7 +5,7 @@
 - Phase 0 — Discovery and audit: In progress; the source-only snapshot records 105 Flask route decorators, a selected migration's tables/functions/RLS policy counts, and key Supabase/RPC/finance constraints. Full route and migration mapping plus runtime-only findings remain open.
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
-- Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in PR #2; live RLS and pooled-connection verification remain pending.
+- Phase 3 — Authenticated Rust foundation: JWT verification, user-scoped transaction context, JSON auth errors, request-ID tracing, initial OpenAPI contract, offline tests, and CI pass on the current branch; signing configuration, live RLS, and pooled-connection verification remain pending.
 - Phase 4 — Core finance: In progress; integer-paise amount type and V2 equal-split behavior pass CI; amount parsing, API handlers, DB queries, and remaining finance features are pending.
 - Phase 5 — Social and trip features: In progress; pure source-derived trip balance calculations and tests are implemented; routes, persistence, friend/chat/notification behavior, and live authorization checks are pending.
 - Phases 6–8 — Administration, hardening, and rollout: Not started.
@@ -34,6 +34,7 @@
 - [x] Add Supabase JWT signature, issuer, audience, expiry, subject, and role validation
 - [x] Add a protected current-user identity route
 - [x] Add the user-scoped SQLx transaction helper with transaction-local claims and the fixed authenticated role
+- [x] Add JSON authentication errors, request-ID tracing, and an initial OpenAPI contract
 - [x] Document secret configuration and authentication behavior
 - [x] Confirm compilation, formatting, linting, and unit tests in CI
 - [ ] Verify cross-user denial and pooled-connection context cleanup against the selected Supabase project using the two designated test accounts
