@@ -579,10 +579,7 @@ mod tests {
 
     #[test]
     fn card_cycle_updates_require_both_values_and_enforce_v2_ranges() {
-        assert_eq!(
-            validate_card_cycle_values(Some(31), Some(60)),
-            Ok((31, 60))
-        );
+        assert_eq!(validate_card_cycle_values(Some(31), Some(60)), Ok((31, 60)));
         assert_eq!(
             validate_card_cycle_values(None, Some(20)),
             Err(CardCycleInputError::MissingOrInvalid)
