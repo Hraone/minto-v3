@@ -63,3 +63,8 @@ This route uses the existing `user_sources` columns for opening/minimum balances
 ## Account identifier updates
 
 `PATCH /api/v1/sources/{source_id}/identifier` accepts `account_identifier` (blank clears it; otherwise exactly four ASCII digits) and `account_identifier_position` (`first` or `last`, default `last`). The update filters by both source ID and authenticated user ID inside the user-scoped RLS transaction. It returns 404 for a source not owned by the user and 409 for an existing name/identifier pair. The existing identifier columns and unique indexes must already be deployed; this route does not add them.
+
+## Credit-card billing-cycle update
+
+`PATCH /api/v1/sources/{source_id}/card-cycle` accepts integer JSON fields `statement_day` (1–31) and `payment_due_days` (0–60). It enables the billing cycle and updates only a source owned by the authenticated user whose type is `credit_card`. Missing or out-of-range values return HTTP 400; a missing, non-credit-card, or other user's source returns HTTP 404. The update runs in the same transaction-local Auth/RLS context as the other source routes. Existing card-cycle columns and grants must already be deployed. No schema changes are made.
+
