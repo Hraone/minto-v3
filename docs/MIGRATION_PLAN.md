@@ -30,7 +30,7 @@ Phase 1 code exit criteria are met: offline checks passed in CI, V2 is untouched
 - Add regression cases for transactions, transfers, balances, dashboard totals, net worth, trip accounting, settlements, and undo operations.
 - Define exact decimal and rounding expectations.
 
-Source-derived fixtures and behavior notes are merged. Runtime journeys and executable V3 parity tests remain open until corresponding handlers and calculation modules exist.
+Source-derived fixtures and behavior notes are merged. Rust unit tests now execute the trip fixture cases and source-derived money/account calculation vectors; runtime journey measurements and future route parity remain open.
 
 ## Phase 3 — Authenticated Rust foundation (in progress)
 
