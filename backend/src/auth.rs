@@ -134,7 +134,11 @@ pub(crate) struct AuthError;
 
 impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
-        api_error(StatusCode::UNAUTHORIZED, "unauthorized", "Authentication required")
+        api_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "Authentication required",
+        )
     }
 }
 
