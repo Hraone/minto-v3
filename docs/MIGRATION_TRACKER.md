@@ -99,7 +99,7 @@
 - [x] Implement and test the V2 float-then-round amount parser in integer paise
 - [x] Document its validation order and rounded-zero edge case
 - [x] Add source-derived all-time savings, cash, and credit-card balance calculations
-- [x] Add authenticated read-only source-balance and paginated transaction-list routes using the user-scoped RLS transaction helper; response amounts are precision-safe paise strings
+- [x] Add authenticated source creation, source-balance, and paginated transaction-list routes using user-scoped RLS context; response amounts are precision-safe paise strings
 - [x] Add an authenticated personal transaction creation route that uses the existing atomic V2 RPC and V2-compatible input validation
 - [ ] Verify the deployed RPC, role grant, SQL schema, and RLS behavior against the shared project without applying changes
 - [ ] Migrate remaining account CRUD and transaction update/delete capabilities
