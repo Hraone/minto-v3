@@ -6,13 +6,7 @@ pub mod user_transaction;
 use std::time::Duration;
 
 use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
-use axum::{
-    Extension, Json, Router,
-    extract::State,
-    http::StatusCode,
-    middleware,
-    routing::get,
-};
+use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
 use serde::Serialize;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
@@ -81,9 +75,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = config::AppConfig::from_env()?;
     let host = config.host;
     let port = config.port;
-    let authenticator = config.auth.map(|auth| {
-        Authenticator::new(auth.issuer, auth.jwks_url, auth.legacy_hs256_secret)
-    });
+    let authenticator = config
+        .auth
+        .map(|auth| Authenticator::new(auth.issuer, auth.jwks_url, auth.legacy_hs256_secret));
     let (database, readiness_timeout) = match config.database {
         Some(database_config) => {
             let timeout = database_config.acquire_timeout;
