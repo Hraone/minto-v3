@@ -6,7 +6,7 @@
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source-balance and paginated transaction read routes, an atomic transaction-create route, and a source-derived net-worth helper are implemented with offline tests; live schema/RPC/RLS verification and remaining finance routes/features are pending.
+- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier and credit-card-cycle updates, paginated transaction reads, and atomic personal transaction creation are implemented with offline tests; the net-worth helper remains offline-only. Live schema/RPC/RLS verification and remaining finance routes/features are pending.
 - Phases 5–8 — Social/trip migration, administration, hardening, and rollout: Not started.
 
 ## Phase 1 — Shared database coexistence foundation
