@@ -6,12 +6,13 @@ pub mod net_worth;
 pub mod source_accounts;
 mod source_routes;
 mod transaction_routes;
+mod transaction_write;
 pub mod user_transaction;
 
 use std::time::Duration;
 
 use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
-use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
+use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::{get, post}};
 use serde::Serialize;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
@@ -99,7 +100,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .route(
             "/api/v1/transactions",
-            get(transaction_routes::list_transactions),
+            get(transaction_routes::list_transactions)
+                .post(transaction_write::create_transaction),
         )
         .route_layer(middleware::from_fn_with_state(
             authenticator.clone(),
