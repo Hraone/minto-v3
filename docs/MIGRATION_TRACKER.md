@@ -101,5 +101,7 @@
 - [x] Add source-derived all-time savings, cash, and credit-card balance calculations
 - [ ] Wire parsing and source calculations into authenticated finance routes with route-specific zero/default handling
 - [ ] Migrate accounts and transaction capability one route at a time
-- [ ] Migrate transfers, budgets, credit cards, dashboard, and net worth
+- [ ] Migrate transfers, budgets, credit cards, and dashboard routes
+- [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
+- [ ] Connect net-worth calculations to authenticated route and user-scoped queries
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
