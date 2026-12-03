@@ -7,6 +7,7 @@ pub mod net_worth;
 pub mod source_accounts;
 mod source_routes;
 mod source_write;
+mod transaction_delete;
 mod transaction_routes;
 mod transaction_write;
 pub mod user_transaction;
@@ -116,6 +117,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(
             "/api/v1/transactions",
             get(transaction_routes::list_transactions).post(transaction_write::create_transaction),
+        )
+        .route(
+            "/api/v1/transactions/{entry_id}",
+            axum::routing::delete(transaction_delete::delete_transaction),
         )
         .route(
             "/api/v1/budgets",
