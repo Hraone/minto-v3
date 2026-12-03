@@ -5,9 +5,10 @@
 - Phase 0 — Discovery and audit: In progress; initial route and database inventories are partial.
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
-- Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; exact integer-paise amount type and V2 equal-split behavior are implemented; request parsing, API handlers, DB queries, and remaining finance features are pending.
-- Phases 5–8 — Social/trip migration, administration, hardening, and rollout: Not started.
+- Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in PR #2; live RLS and pooled-connection verification remain pending.
+- Phase 4 — Core finance: In progress; integer-paise amount type and V2 equal-split behavior pass CI; amount parsing, API handlers, DB queries, and remaining finance features are pending.
+- Phase 5 — Social and trip features: In progress; pure source-derived trip balance calculations and tests are implemented; routes, persistence, friend/chat/notification behavior, and live authorization checks are pending.
+- Phases 6–8 — Administration, hardening, and rollout: Not started.
 
 ## Phase 1 — Shared database coexistence foundation
 
@@ -37,6 +38,16 @@
 - [x] Confirm compilation, formatting, linting, and unit tests in CI
 - [ ] Verify cross-user denial and pooled-connection context cleanup against the selected Supabase project using the two designated test accounts
 - [ ] Confirm project signing algorithm and runtime role grants
+
+## Phase 5 — Social and trip features (in progress)
+
+- [x] Implement pure trip balance calculations for paid/owed/net paise
+- [x] Preserve pending/rejected share, legacy split, and paid settlement rules
+- [x] Add settlement suggestions and user payable calculation
+- [x] Add offline source-derived calculation tests and compatibility notes
+- [ ] Add trip HTTP routes and SQLx/RLS persistence after Phase 3 runtime verification
+- [ ] Migrate friends, chat, and notifications
+- [ ] Complete casefold and tie-order parity review
 
 ## Repository foundation
 
@@ -97,6 +108,7 @@
 - [x] Add bounded positive paise representation with integer-only formatting
 - [x] Implement equal split with remainder paise assigned in input order
 - [x] Document unresolved V2 float input-rounding compatibility
+- [x] Run Rust formatting, Clippy, and unit tests for the paise foundation in CI
 - [ ] Select and document the V3 request amount parsing rule
 - [ ] Migrate accounts and transaction capability one route at a time
 - [ ] Migrate transfers, budgets, credit cards, dashboard, and net worth
