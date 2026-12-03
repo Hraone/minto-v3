@@ -1,4 +1,5 @@
 pub mod auth;
+mod budget_routes;
 mod config;
 mod database;
 pub mod money;
@@ -116,6 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/v1/transactions",
             get(transaction_routes::list_transactions).post(transaction_write::create_transaction),
         )
+        .route("/api/v1/budgets", get(budget_routes::list_budgets))
         .route_layer(middleware::from_fn_with_state(
             authenticator.clone(),
             require_authenticated,
