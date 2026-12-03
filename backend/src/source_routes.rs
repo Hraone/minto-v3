@@ -85,7 +85,10 @@ fn balance_view(source: &SourceRow, balance: &AccountBalance) -> SourceBalanceVi
         account_identifier_position: source.account_identifier_position.clone(),
         opening_balance_paise: source.source.opening_balance_paise.to_string(),
         minimum_balance_paise: source.source.minimum_balance_paise.to_string(),
-        credit_limit_paise: source.source.credit_limit_paise.map(|value| value.to_string()),
+        credit_limit_paise: source
+            .source
+            .credit_limit_paise
+            .map(|value| value.to_string()),
         statement_day: source.statement_day,
         payment_due_days: source.payment_due_days,
         billing_cycle_enabled: source.billing_cycle_enabled,
@@ -181,11 +184,9 @@ pub(super) async fn source_balances(
             account_identifier: row.try_get("account_identifier").map_err(|_| {
                 error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
             })?,
-            account_identifier_position: row
-                .try_get("account_identifier_position")
-                .map_err(|_| {
-                    error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
-                })?,
+            account_identifier_position: row.try_get("account_identifier_position").map_err(
+                |_| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"),
+            )?,
             statement_day: row.try_get("statement_day").map_err(|_| {
                 error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
             })?,
