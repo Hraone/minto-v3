@@ -8,10 +8,19 @@ pub mod user_transaction;
 use std::time::Duration;
 
 use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
-use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
+use axum::{
+    Extension, Json, Router,
+    body::Body,
+    extract::State,
+    http::{HeaderValue, Request, StatusCode, header::HeaderName},
+    middleware,
+    response::Response,
+    routing::get,
+};
 use serde::Serialize;
 use sqlx::PgPool;
 use tracing_subscriber::EnvFilter;
+use uuid::Uuid;
 
 #[derive(Clone)]
 struct AppState {
@@ -30,6 +39,25 @@ struct ReadinessResponse {
     status: &'static str,
     service: &'static str,
     database: &'static str,
+}
+
+async fn trace_request(request: Request<Body>, next: middleware::Next) -> Response {
+    let request_id = Uuid::new_v4();
+    let method = request.method().clone();
+    let started = std::time::Instant::now();
+    let mut response = next.run(request).await;
+    let status = response.status();
+    if let Ok(value) = HeaderValue::from_str(&request_id.to_string()) {
+        response.headers_mut().insert(HeaderName::from_static("x-request-id"), value);
+    }
+    tracing::info!(
+        request_id = %request_id,
+        method = %method,
+        status = status.as_u16(),
+        elapsed_ms = started.elapsed().as_millis(),
+        "http request completed"
+    );
+    response
 }
 
 async fn health() -> Json<HealthResponse> {
@@ -104,7 +132,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_state(AppState {
             database,
             readiness_timeout,
-        });
+        })
+        .layer(middleware::from_fn(trace_request));
 
     let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
     let address = listener.local_addr()?;
