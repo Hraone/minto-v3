@@ -229,7 +229,10 @@ mod tests {
 
         assert_eq!(verified.user_id.to_string(), USER_ID);
         assert_eq!(
-            verified.claims.get("role").and_then(serde_json::Value::as_str),
+            verified
+                .claims
+                .get("role")
+                .and_then(serde_json::Value::as_str),
             Some("authenticated")
         );
     }
