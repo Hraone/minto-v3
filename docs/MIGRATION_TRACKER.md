@@ -6,7 +6,7 @@
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier/card-cycle updates, paginated transaction reads, atomic personal transaction create/delete, bank transfers, regular card payments, card-loan setup/update/removal with linked fixed-expense updates, and current-month budget read/upsert/delete routes are implemented with offline tests. The net-worth helper remains offline-only. Live schema/RPC/RLS verification, loan-payment allocation, transaction updates, dashboard, protected net-worth route, and source deletion remain pending.
+- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source list/balance reads, source creation, identifier/card-cycle updates, paginated transaction reads, atomic personal transaction create/delete, bank transfers, regular/loan card payments, card-loan setup/update/removal with linked fixed-expense updates, and current-month budget read/upsert/delete routes are implemented with offline tests. Loan payment deletion restores outstanding balance and removes its history row atomically. The net-worth helper remains offline-only. Live schema/RPC/RLS verification, transaction updates, dashboard, protected net-worth route, and source deletion remain pending.
 - Phase 5 — Social and trips: In progress on a separate branch; offline trip-accounting rules, V2 fixtures, auth/error foundations, and the full route inventory are recorded. Trip API routes, runtime authorization/parity, and the remaining social features are pending.
 - Phases 6–8 — Administration/supporting features, hardening, and rollout: Not started.
 
@@ -109,7 +109,8 @@
 - [ ] Verify the deployed RPC, role grant, SQL schema, and RLS behavior against the shared project without applying changes
 - [ ] Migrate source deletion and transaction update capabilities
 - [x] Add authenticated card-loan setup/update/removal and linked fixed-expense updates under user-scoped SQLx context
-- [ ] Add CC loan/EMI payment allocation, dashboard routes, and a protected net-worth route
+- [x] Add atomic CC loan/EMI payment allocation and restore the loan ledger when its linked transfer is deleted
+- [ ] Add dashboard routes and a protected net-worth route
 - [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
 - [ ] Connect net-worth calculations to authenticated route and user-scoped queries
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
