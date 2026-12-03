@@ -1,5 +1,6 @@
 pub mod auth;
 mod budget_routes;
+mod card_loan_routes;
 mod card_payment_routes;
 mod config;
 mod database;
@@ -131,6 +132,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(
             "/api/v1/card-payments",
             axum::routing::post(card_payment_routes::create_card_payment),
+        )
+        .route(
+            "/api/v1/sources/{source_id}/cc-loan",
+            axum::routing::put(card_loan_routes::save_card_loan)
+                .delete(card_loan_routes::remove_card_loan),
         )
         .route(
             "/api/v1/budgets",
