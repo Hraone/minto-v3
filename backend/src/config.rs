@@ -117,12 +117,12 @@ fn parse_auth_config(
         ));
     }
 
-    if let Some(secret) = &legacy_hs256_secret {
-        if secret.len() < 32 {
-            return Err(ConfigError(
-                "SUPABASE_JWT_SECRET must contain at least 32 bytes",
-            ));
-        }
+    if let Some(secret) = &legacy_hs256_secret
+        && secret.len() < 32
+    {
+        return Err(ConfigError(
+            "SUPABASE_JWT_SECRET must contain at least 32 bytes",
+        ));
     }
 
     let issuer = url
