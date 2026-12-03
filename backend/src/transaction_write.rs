@@ -237,7 +237,7 @@ pub(super) async fn create_transaction(
         )
     })?;
 
-    if let Some(name) = expense_category {
+    if let Some(name) = expense_category.filter(|_| category == "expense") {
         let valid = category_is_allowed(&mut transaction, user.user_id, "expense", name)
             .await
             .map_err(|_| {
@@ -251,7 +251,7 @@ pub(super) async fn create_transaction(
             return Err(validation_error("Choose a valid expense category."));
         }
     }
-    if let Some(name) = investment_category {
+    if let Some(name) = investment_category.filter(|_| category == "investment") {
         let valid = category_is_allowed(&mut transaction, user.user_id, "investment", name)
             .await
             .map_err(|_| {
