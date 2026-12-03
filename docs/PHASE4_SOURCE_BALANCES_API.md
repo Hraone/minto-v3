@@ -58,3 +58,8 @@ The success response contains `ok`, `message`, and `entry_id`. Validation errors
 `POST /api/v1/sources` creates one authenticated user's savings, cash, or credit-card source. It validates the V2 name, type, four-digit identifier, amount, and optional billing-cycle rules; inserts only that user's row inside the transaction-local authenticated RLS context; and returns the new source ID. Unique name/identifier conflicts return HTTP 409.
 
 This route uses the existing `user_sources` columns for opening/minimum balances, credit limits, account identifiers, and card billing-cycle fields. Those columns and the active RLS policy must already exist. The handler performs no schema changes. The project migration state and authenticated table grants remain unverified; live read/write and cross-user checks are pending. Unit tests cover name trimming/truncation, identifiers, amount formatting, and V2 card-cycle parsing behavior.
+
+
+## Account identifier updates
+
+`PATCH /api/v1/sources/{source_id}/identifier` accepts `account_identifier` (blank clears it; otherwise exactly four ASCII digits) and `account_identifier_position` (`first` or `last`, default `last`). The update filters by both source ID and authenticated user ID inside the user-scoped RLS transaction. It returns 404 for a source not owned by the user and 409 for an existing name/identifier pair. The existing identifier columns and unique indexes must already be deployed; this route does not add them.
