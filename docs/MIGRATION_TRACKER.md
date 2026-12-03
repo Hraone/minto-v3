@@ -6,7 +6,7 @@
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; integer-paise amounts, equal splits, and isolated V2-compatible amount parsing with edge-case tests pass CI; route handlers, DB queries, and remaining finance features are pending.
+- Phase 4 — Core finance: In progress; integer-paise amounts, equal splits, V2-compatible amount parsing, and all-time source balance calculations have offline tests; finance routes, user-scoped queries, and remaining features are pending.
 - Phases 5–8 — Social/trip migration, administration, hardening, and rollout: Not started.
 
 ## Phase 1 — Shared database coexistence foundation
@@ -98,7 +98,8 @@
 - [x] Implement equal split with remainder paise assigned in input order
 - [x] Implement and test the V2 float-then-round amount parser in integer paise
 - [x] Document its validation order and rounded-zero edge case
-- [ ] Wire parsing into each finance route with route-specific zero/default handling
+- [x] Add source-derived all-time savings, cash, and credit-card balance calculations
+- [ ] Wire parsing and source calculations into authenticated finance routes with route-specific zero/default handling
 - [ ] Migrate accounts and transaction capability one route at a time
 - [ ] Migrate transfers, budgets, credit cards, dashboard, and net worth
 - [ ] Add executable V2/V3 parity for each implemented calculation and route
