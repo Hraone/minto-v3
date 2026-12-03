@@ -1,6 +1,10 @@
 //! Authenticated account-source creation for savings, cash, and credit cards.
 
-use axum::{Extension, Json, extract::{Path, State}, http::StatusCode};
+use axum::{
+    Extension, Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -237,7 +241,11 @@ pub(super) async fn create_source(
             )
             .bind(user.user_id)
             .bind(&name)
-            .bind(if identifier.is_empty() { None } else { Some(identifier) })
+            .bind(if identifier.is_empty() {
+        None
+    } else {
+        Some(identifier)
+    })
             .bind(identifier_position)
             .bind(decimal_amount(opening))
             .bind(decimal_amount(minimum.expect("savings minimum was validated")))
