@@ -291,7 +291,10 @@ pub(super) async fn save_card_loan(
     .await
     .map_err(|_| database_unavailable())?;
 
-    transaction.commit().await.map_err(|_| database_unavailable())?;
+    transaction
+        .commit()
+        .await
+        .map_err(|_| database_unavailable())?;
 
     Ok(Json(CardLoanResponse {
         ok: true,
@@ -354,7 +357,10 @@ pub(super) async fn remove_card_loan(
         .map_err(|_| database_unavailable())?;
     }
 
-    transaction.commit().await.map_err(|_| database_unavailable())?;
+    transaction
+        .commit()
+        .await
+        .map_err(|_| database_unavailable())?;
 
     Ok(Json(CardLoanResponse {
         ok: true,
@@ -372,7 +378,10 @@ mod tests {
     fn validates_and_normalizes_iso_and_legacy_dates() {
         assert_eq!(parse_loan_date("2026-12-03").as_deref(), Some("2026-12-03"));
         assert_eq!(parse_loan_date("3-DEC-2026").as_deref(), Some("2026-12-03"));
-        assert_eq!(parse_loan_date("29-FEB-2024").as_deref(), Some("2024-02-29"));
+        assert_eq!(
+            parse_loan_date("29-FEB-2024").as_deref(),
+            Some("2024-02-29")
+        );
         assert_eq!(parse_loan_date("29-FEB-2025"), None);
         assert_eq!(parse_loan_date("2026-02-30"), None);
     }
