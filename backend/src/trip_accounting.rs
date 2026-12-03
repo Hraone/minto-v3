@@ -493,6 +493,23 @@ mod tests {
     }
 
     #[test]
+    fn tied_suggestions_preserve_v2_member_input_order() {
+        let net = vec![
+            ("credit-z".to_owned(), 500),
+            ("credit-a".to_owned(), 500),
+            ("debt-z".to_owned(), -500),
+            ("debt-a".to_owned(), -500),
+        ];
+        let suggestions = suggested_settlements(&net);
+
+        assert_eq!(suggestions.len(), 2);
+        assert_eq!(suggestions[0].from_member_id, "debt-z");
+        assert_eq!(suggestions[0].to_member_id, "credit-z");
+        assert_eq!(suggestions[1].from_member_id, "debt-a");
+        assert_eq!(suggestions[1].to_member_id, "credit-a");
+    }
+
+    #[test]
     fn user_payables_exclude_own_expenses_and_subtract_paid_settlements() {
         let member_ids = vec!["friend".to_owned()];
         let expenses = vec![TripExpense {
