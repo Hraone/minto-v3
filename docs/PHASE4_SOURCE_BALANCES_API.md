@@ -87,3 +87,12 @@ The RPC must already accept the V2 `transfer_group` transaction field and the au
 `POST /api/v1/card-payments` accepts a V2-compatible positive `amount`, an active savings/cash `from_source_id`, an active credit-card `to_source_id`, optional `notes`, optional first-payment `previous_card_bill` answer, and an optional `submission_key`. The first payment asks whether the bill predates the user's use of Minto when the profile setup flag is absent or false. A previous bill is marked on both transfer legs so it reduces balances without being categorized as spending.
 
 The route records outgoing and incoming `transfer` transactions with one `transfer_group` through two calls to the existing atomic transaction RPC inside a single SQLx transaction. An error rolls both legs back. Source ownership, active status, and type are checked under the authenticated RLS context and explicit user filter. Loan/EMI allocation is not part of this endpoint; it remains pending until its supporting schema and atomic update behavior are fully reviewed. Existing RPC, profile/source columns, grants, and live RLS behavior remain unverified.
+
+
+## Credit-card loan / EMI setup
+
+`PUT /api/v1/sources/{source_id}/cc-loan` creates or updates the authenticated user's loan attached to an active credit-card source. It accepts `name`, `original_amount`, `outstanding_amount`, `monthly_emi`, optional `start_date`, and required `end_date`. Money inputs are V2-compatible rupee values; dates accept ISO `YYYY-MM-DD` and V2's `D-MMM-YYYY` form. Outstanding may be zero but cannot exceed the original amount. The existing loan row and linked fixed-expense EMI row are saved in one user-scoped SQLx transaction.
+
+The route sets the loan active only while outstanding is positive and links/updates the corresponding `fixed_expenses` row, matching V2's EMI reminder behavior. `DELETE /api/v1/sources/{source_id}/cc-loan` deactivates the loan and its linked fixed expense; it preserves loan/payment history. Both routes validate source ownership and type under the authenticated RLS context and explicit user filter.
+
+This relies on the existing `credit_card_loans` table, its `(user_id, source_id)` uniqueness rule, and `fixed_expenses.loan_id` plus its partial unique index. This change runs no SQL and adds no schema objects. Deployed columns, grants, and RLS remain unverified; loan allocation when recording a card payment is still pending.
