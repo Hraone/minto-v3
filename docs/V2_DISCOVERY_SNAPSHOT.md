@@ -34,9 +34,9 @@ The reviewed `minto_v2_migration.sql` defines friend-request/friend-pair and tri
 ## Financial compatibility constraints
 
 - V2 personal transaction creation is routed through `create_minto_personal_transaction` to keep related database writes atomic.
-- V2 amount parsing converts text to Python `float`, rounds to two decimal places, rejects non-finite values, and enforces a configured upper bound. Boundary behavior must be captured before replacing it with decimal parsing.
+- V2 amount parsing strips commas, converts text to Python `float`, rejects non-finite, negative, or over-limit raw values, checks raw zero before rounding, then returns `round(value, 2)`. The V3 compatibility helper now has source-derived boundary vectors; route-specific defaults and rounded-zero handling still need wiring and parity checks.
 - Trip equal-split logic distributes remainder paise in participant input order.
-- V2 trip balance logic supports stable member IDs and legacy names, falls back to legacy splits only when no share rows exist for an expense, and changes balances for paid settlements only.
+- V2 trip balance logic counts pending, accepted, and settled shares as owed, excludes rejected shares, supports stable member IDs and legacy names, falls back to legacy splits only when no share rows exist for an expense, and changes balances for paid settlements only. Its settlement suggestion sort preserves member-map insertion order for tied amounts.
 - Deletion paths can remove linked records through RPCs; these must be reviewed as a unit before implementing V3 deletion.
 
 ## Deferred discovery work
