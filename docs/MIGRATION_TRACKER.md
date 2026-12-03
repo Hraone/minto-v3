@@ -2,11 +2,11 @@
 
 ## Phase status summary
 
-- Phase 0 — Discovery and audit: In progress; initial route and database inventories are partial.
+- Phase 0 — Discovery and audit: In progress; a source-pinned inventory of all 105 Flask route decorators, handlers, declared methods, auth-related decorators, and source lines is recorded; SQL/RPC and route contract/security mapping remain partial.
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in a draft PR; live RLS and pooled-connection verification remain pending.
-- Phase 4 — Core finance: In progress; integer-paise amounts, equal splits, V2-compatible amount parsing, and all-time source balance calculations have offline tests; finance routes, user-scoped queries, and remaining features are pending.
+- Phase 4 — Core finance: In progress; integer-paise calculations, authenticated source-balance and paginated transaction read routes, an atomic transaction-create route, and a source-derived net-worth helper are implemented with offline tests; live schema/RPC/RLS verification and remaining finance routes/features are pending.
 - Phases 5–8 — Social/trip migration, administration, hardening, and rollout: Not started.
 
 ## Phase 1 — Shared database coexistence foundation
@@ -102,8 +102,7 @@
 - [x] Add authenticated read-only source-balance and paginated transaction-list routes using the user-scoped RLS transaction helper; response amounts are precision-safe paise strings
 - [x] Add an authenticated personal transaction creation route that uses the existing atomic V2 RPC and V2-compatible input validation
 - [ ] Verify the deployed RPC, role grant, SQL schema, and RLS behavior against the shared project without applying changes
-- [ ] Migrate transfers, budgets, credit cards, and dashboard routes
-- [ ] Migrate accounts and transaction capability one route at a time
+- [ ] Migrate remaining account CRUD and transaction update/delete capabilities
 - [ ] Migrate transfers, budgets, credit cards, and dashboard routes
 - [x] Add source-derived net-worth calculation helper and offline unit coverage (not connected to routes or database)
 - [ ] Connect net-worth calculations to authenticated route and user-scoped queries
