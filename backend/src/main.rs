@@ -96,7 +96,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let authenticated_routes = Router::new()
         .route("/api/v1/me", get(current_user))
-        .route("/api/v1/sources", post(source_write::create_source))
+        .route(
+            "/api/v1/sources",
+            get(source_routes::source_balances).post(source_write::create_source),
+        )
         .route(
             "/api/v1/sources/{source_id}/identifier",
             patch(source_write::update_source_identifier),
