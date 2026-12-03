@@ -56,6 +56,7 @@
 - [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping
 - [x] Identify feature-specific RLS policies and privileged SECURITY DEFINER RPC areas (partial review)
 - [x] Review selected privileged SQL function bodies, grants, and identity checks (static; partial)
+- [x] Document the protected manual net-worth service-role boundary and 15-minute unlock semantics from static V2 review
 - [ ] Complete function-body, grant, owner, and authorization review across all migrations
 - [ ] Inventory Auth, Realtime, Storage, notifications, and scheduled jobs
 - [x] Review initial dashboard finance and trip accounting helpers
