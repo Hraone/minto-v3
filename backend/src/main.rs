@@ -92,7 +92,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let authenticated_routes = Router::new()
         .route("/api/v1/me", get(current_user))
-        .route("/api/v1/sources/balances", get(source_routes::source_balances))
+        .route(
+            "/api/v1/sources/balances",
+            get(source_routes::source_balances),
+        )
         .route_layer(middleware::from_fn_with_state(
             authenticator.clone(),
             require_authenticated,
