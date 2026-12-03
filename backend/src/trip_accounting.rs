@@ -334,7 +334,8 @@ pub fn payables_for_user(
     }
 
     owed.values().try_fold(0_u128, |total, amount| {
-        let positive = u128::try_from((*amount).max(0)).map_err(|_| TripAccountingError::Overflow)?;
+        let positive =
+            u128::try_from((*amount).max(0)).map_err(|_| TripAccountingError::Overflow)?;
         total
             .checked_add(positive)
             .ok_or(TripAccountingError::Overflow)
