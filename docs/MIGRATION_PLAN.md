@@ -47,9 +47,11 @@ Migrate accounts, transactions, transfers, budgets, credit cards, dashboard, and
 
 The first safe domain slice adds integer-paise amount representation and V2-compatible equal splitting. HTTP amount parsing remains undecided because V2 Python float rounding differs at boundary inputs from exact decimal parsing. No finance route or database query has been added yet.
 
-## Phase 5 — Social and trip features
+## Phase 5 — Social and trip features (in progress)
 
 Migrate lending, friends, trips, trip accounting, settlements, chat, and related notifications with regression and authorization tests.
+
+The first pure calculation slice implements trip paid/owed/net balances, pending/rejected share handling, legacy split fallback, paid settlements, settlement suggestions, and per-user payables over integer paise. Source-derived unit tests and compatibility notes are included. No trip route or database query is enabled. Full route and RLS work depends on Phase 3 live verification.
 
 ## Phase 6 — Administration and supporting features
 
