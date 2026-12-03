@@ -173,5 +173,5 @@ pub(crate) async fn require_authenticated(
 }
 
 pub(crate) fn authentication_response(user: &AuthenticatedUser) -> serde_json::Value {
-    serde_json::json!({ "user_id": user.user_id })
+    serde_json::json!({ "user_id": user.user_id.to_string() })
 }
