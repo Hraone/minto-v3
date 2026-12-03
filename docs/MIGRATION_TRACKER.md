@@ -49,7 +49,8 @@
 - [ ] Add trip HTTP routes and SQLx/RLS persistence after Phase 3 runtime verification
 - [ ] Migrate friends, chat, and notifications
 - [x] Preserve V2 stable input order when suggested settlements have tied amounts
-- [ ] Complete Unicode casefold parity for legacy aliases
+- [x] Use full Unicode case folding for legacy aliases and add an expansion regression vector
+- [ ] Verify Unicode data-version parity with the V2 Python runtime
 
 ## Repository foundation
 
