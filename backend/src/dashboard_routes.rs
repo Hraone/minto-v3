@@ -9,9 +9,6 @@ use sqlx::Row;
 
 use crate::{AppState, auth::AuthenticatedUser, user_transaction::begin_user_transaction};
 
-const NON_FLOW_CATEGORIES: &str =
-    "('transfer', 'lending', 'trip_expense_payment', 'trip_settlement')";
-
 #[derive(Deserialize)]
 pub(super) struct DashboardQuery {
     period: Option<String>,
