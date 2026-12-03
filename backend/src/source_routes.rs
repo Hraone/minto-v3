@@ -137,7 +137,9 @@ pub(super) async fn source_balances(
             .try_get::<String, _>("minimum_paise")
             .ok()
             .and_then(|value| parse_paise(&value).ok())
-            .ok_or_else(|| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+            .ok_or_else(|| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?;
         let credit_limit = row
             .try_get::<Option<String>, _>("credit_limit_paise")
             .ok()
@@ -199,7 +201,9 @@ pub(super) async fn source_balances(
             .try_get::<String, _>("total_paise")
             .ok()
             .and_then(|value| parse_paise(&value).ok())
-            .ok_or_else(|| error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
+            .ok_or_else(|| {
+                error_response(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
+            })?;
         transactions.push(SourceTransaction {
             source_id: Some(source_id.to_string()),
             amount_paise,
