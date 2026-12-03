@@ -2,7 +2,7 @@
 
 ## Phase status summary
 
-- Phase 0 — Discovery and audit: In progress; initial route and database inventories are partial.
+- Phase 0 — Discovery and audit: In progress; the source-only snapshot records 105 Flask route decorators, a selected migration's tables/functions/RLS policy counts, and key Supabase/RPC/finance constraints. Full route and migration mapping plus runtime-only findings remain open.
 - Phase 1 — Shared database foundation: Code, documentation, and CI complete; production test-account connectivity and RLS verification pending secure runtime access.
 - Phase 2 — Compatibility baseline: Source-derived fixtures and docs merged; runtime measurements and Rust parity tests remain pending.
 - Phase 3 — Authenticated Rust foundation: Code, offline JWT tests, and CI checks pass in PR #2; live RLS and pooled-connection verification remain pending.
@@ -60,10 +60,10 @@
 
 ## Discovery
 
-- [x] Extract initial Flask route inventory (104 route decorators)
+- [x] Extract initial Flask route inventory (105 route decorators; includes health/version/static routes)
 - [ ] Complete request/response and frontend API contract mapping
 - [x] Extract preliminary table/function/index inventory from primary SQL files
-- [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping
+- [ ] Complete column, constraint, trigger, RLS, grant, and migration-order mapping (selected-file inventory only in `docs/V2_DISCOVERY_SNAPSHOT.md`)
 - [x] Identify feature-specific RLS policies and privileged SECURITY DEFINER RPC areas (partial review)
 - [x] Review selected privileged SQL function bodies, grants, and identity checks (static; partial)
 - [ ] Complete function-body, grant, owner, and authorization review across all migrations
