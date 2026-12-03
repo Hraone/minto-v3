@@ -51,3 +51,10 @@ Offline tests cover pagination defaults, empty results, rounding up, and out-of-
 This write route requires that the existing V2 atomic-write migration has already been applied in the shared project and that its `authenticated` grant works with the configured connection role. The code does not execute DDL or install the function. If the RPC is missing or unavailable, the route returns a generic failure and creates no partial entry. Live schema state and grants have not been verified.
 
 The success response contains `ok`, `message`, and `entry_id`. Validation errors use HTTP 400; database unavailability uses HTTP 503; atomic write failure uses HTTP 500. Offline tests cover V2 fixed-category choices, date normalization, and exact rupee decimal conversion. They do not exercise the production RPC.
+
+
+## Account-source creation
+
+`POST /api/v1/sources` creates one authenticated user's savings, cash, or credit-card source. It validates the V2 name, type, four-digit identifier, amount, and optional billing-cycle rules; inserts only that user's row inside the transaction-local authenticated RLS context; and returns the new source ID. Unique name/identifier conflicts return HTTP 409.
+
+This route uses the existing `user_sources` columns for opening/minimum balances, credit limits, account identifiers, and card billing-cycle fields. Those columns and the active RLS policy must already exist. The handler performs no schema changes. The project migration state and authenticated table grants remain unverified; live read/write and cross-user checks are pending. Unit tests cover name trimming/truncation, identifiers, amount formatting, and V2 card-cycle parsing behavior.
