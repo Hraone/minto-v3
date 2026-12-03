@@ -90,7 +90,10 @@ fn parse_iso_date(raw: &str) -> Option<String> {
         return None;
     }
 
-    let (year, month, day) = if value.len() == 10 {
+    let is_iso = value.len() == 10
+        && value.as_bytes().get(4) == Some(&b'-')
+        && value.as_bytes().get(7) == Some(&b'-');
+    let (year, month, day) = if is_iso {
         let mut parts = value.split('-');
         let year = parts.next()?.parse::<i32>().ok()?;
         let month = parts.next()?.parse::<u32>().ok()?;
