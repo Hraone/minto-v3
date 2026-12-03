@@ -13,7 +13,7 @@ pub mod user_transaction;
 use std::time::Duration;
 
 use auth::{AuthenticatedUser, Authenticator, authentication_response, require_authenticated};
-use axum::routing::post;
+use axum::routing::{patch, post};
 use axum::{Extension, Json, Router, extract::State, http::StatusCode, middleware, routing::get};
 use serde::Serialize;
 use sqlx::PgPool;
@@ -97,6 +97,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let authenticated_routes = Router::new()
         .route("/api/v1/me", get(current_user))
         .route("/api/v1/sources", post(source_write::create_source))
+        .route(
+            "/api/v1/sources/{source_id}/identifier",
+            patch(source_write::update_source_identifier),
+        )
         .route(
             "/api/v1/sources/balances",
             get(source_routes::source_balances),
